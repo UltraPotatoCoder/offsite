@@ -6,6 +6,9 @@ godot="${GODOT:-godot}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 
+# The first import of a fresh clone reloads the add-ons and warns about it, so only
+# the second one is checked.
+"$godot" --headless --import >/dev/null 2>&1
 "$godot" --headless --import >"$logs/import.log" 2>&1
 "$godot" --headless res://tests/core_check.tscn >"$logs/core.log" 2>&1
 
