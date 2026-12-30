@@ -1,5 +1,7 @@
 # Godot
 .godot/
+# Copies Godot makes of add-on libraries while it is open on Windows
+~*.dll
 /build/
 *.translation
 # Temporary and system files
