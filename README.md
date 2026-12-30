@@ -57,6 +57,7 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 
 | Add-on | Version | Step 0 result |
 | --- | --- | --- |
-| [Terrain3D](https://github.com/TokisanGames/Terrain3D) | 1.1.0 | Kept, for Windows and Linux only |
+| [Terrain3D](https://github.com/TokisanGames/Terrain3D) | 1.1.0 | Loads in 4.8, Windows and Linux files only. Drawing still has to be checked on a real graphics card. |
 | [Godot Motion Blur](https://github.com/sphynx-owner/Godot-Motion-Blur-Addon) | commit a334825 | Kept, supports 4.8 since December 2026 |
 | [Easy Compositor](https://github.com/sphynx-owner/Easy-Compositor-Addon) | commit 96a6a56 | Kept, needed by the motion blur |
+| [GodotSteam](https://codeberg.org/godotsteam/godotsteam) | 4.24 | Loads in 4.8 and includes the multiplayer part. Not added yet, because Step 16 is the first to use it. Real Steam invites are untested. |
