@@ -1,0 +1,191 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/test_room.gd" id="1"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
+sky_top_color = Color(0.24, 0.47, 0.78, 1)
+sky_horizon_color = Color(0.74, 0.82, 0.88, 1)
+ground_horizon_color = Color(0.74, 0.82, 0.88, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+tonemap_mode = 2
+ssao_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="ground"]
+albedo_color = Color(0.36, 0.45, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.55, 0.56, 0.54, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="rust"]
+albedo_color = Color(0.6, 0.26, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Floor_mesh"]
+material = SubResource("ground")
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxShape3D" id="Floor_shape"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxMesh" id="WallNorth_mesh"]
+material = SubResource("wall")
+size = Vector3(40, 3, 1)
+
+[sub_resource type="BoxShape3D" id="WallNorth_shape"]
+size = Vector3(40, 3, 1)
+
+[sub_resource type="BoxMesh" id="WallSouth_mesh"]
+material = SubResource("wall")
+size = Vector3(40, 3, 1)
+
+[sub_resource type="BoxShape3D" id="WallSouth_shape"]
+size = Vector3(40, 3, 1)
+
+[sub_resource type="BoxMesh" id="WallWest_mesh"]
+material = SubResource("wall")
+size = Vector3(1, 3, 42)
+
+[sub_resource type="BoxShape3D" id="WallWest_shape"]
+size = Vector3(1, 3, 42)
+
+[sub_resource type="BoxMesh" id="WallEast_mesh"]
+material = SubResource("wall")
+size = Vector3(1, 3, 42)
+
+[sub_resource type="BoxShape3D" id="WallEast_shape"]
+size = Vector3(1, 3, 42)
+
+[sub_resource type="BoxMesh" id="BlockLow_mesh"]
+material = SubResource("rust")
+size = Vector3(3, 0.8, 3)
+
+[sub_resource type="BoxShape3D" id="BlockLow_shape"]
+size = Vector3(3, 0.8, 3)
+
+[sub_resource type="BoxMesh" id="BlockMid_mesh"]
+material = SubResource("rust")
+size = Vector3(3, 1.6, 3)
+
+[sub_resource type="BoxShape3D" id="BlockMid_shape"]
+size = Vector3(3, 1.6, 3)
+
+[sub_resource type="BoxMesh" id="BlockTall_mesh"]
+material = SubResource("wall")
+size = Vector3(2, 4, 2)
+
+[sub_resource type="BoxShape3D" id="BlockTall_shape"]
+size = Vector3(2, 4, 2)
+
+[node name="TestRoom" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.7071068, -0.5, 0.5, 0, 0.7071068, 0.7071068, -0.7071068, -0.5, 0.5, 0, 10, 0)
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 1.3
+shadow_enabled = true
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="Floor" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/Floor"]
+mesh = SubResource("Floor_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/Floor"]
+shape = SubResource("Floor_shape")
+
+[node name="WallNorth" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -20.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallNorth"]
+mesh = SubResource("WallNorth_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/WallNorth"]
+shape = SubResource("WallNorth_shape")
+
+[node name="WallSouth" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 20.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallSouth"]
+mesh = SubResource("WallSouth_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/WallSouth"]
+shape = SubResource("WallSouth_shape")
+
+[node name="WallWest" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 1.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallWest"]
+mesh = SubResource("WallWest_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/WallWest"]
+shape = SubResource("WallWest_shape")
+
+[node name="WallEast" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 1.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallEast"]
+mesh = SubResource("WallEast_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/WallEast"]
+shape = SubResource("WallEast_shape")
+
+[node name="BlockLow" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.4, -6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/BlockLow"]
+mesh = SubResource("BlockLow_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/BlockLow"]
+shape = SubResource("BlockLow_shape")
+
+[node name="BlockMid" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.8, -6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/BlockMid"]
+mesh = SubResource("BlockMid_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/BlockMid"]
+shape = SubResource("BlockMid_shape")
+
+[node name="BlockTall" type="StaticBody3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/BlockTall"]
+mesh = SubResource("BlockTall_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Room/BlockTall"]
+shape = SubResource("BlockTall_shape")
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 4)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 4)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 4)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 4)
+
+[node name="Players" type="Node3D" parent="."]
+
+[node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Players")

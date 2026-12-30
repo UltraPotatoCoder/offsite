@@ -1,0 +1,9 @@
+# Godot
+.godot/
+/build/
+*.translation
+# Temporary and system files
+*.tmp
+.DS_Store
+Thumbs.db
+*.blend1

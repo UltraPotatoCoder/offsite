@@ -1,0 +1,119 @@
+extends CanvasLayer
+## The host and join screen, and the small panel shown while playing.
+
+const ADDRESS_HINT := "Your friend joins with: %s"
+
+var _player_ids: Array[int] = []
+
+@onready var _start: Control = $Start
+@onready var _address: LineEdit = %Address
+@onready var _port: SpinBox = %Port
+@onready var _host_button: Button = %HostButton
+@onready var _join_button: Button = %JoinButton
+@onready var _status: Label = %Status
+@onready var _playing: Control = $Playing
+@onready var _players: Label = %Players
+@onready var _address_hint: Label = %AddressHint
+@onready var _paused: Control = $Paused
+@onready var _test_panel: Control = $TestPanel
+
+
+func _ready() -> void:
+	_port.value = Net.DEFAULT_PORT
+	_host_button.pressed.connect(func() -> void: Events.host_requested.emit(int(_port.value)))
+	_join_button.pressed.connect(_join)
+	_address.text_submitted.connect(func(_text: String) -> void: _join())
+	%ResumeButton.pressed.connect(_set_paused.bind(false))
+	%LeaveButton.pressed.connect(func() -> void: Events.leave_requested.emit())
+	%QuitButton.pressed.connect(func() -> void: get_tree().quit())
+
+	Events.session_starting.connect(_on_session_starting)
+	Events.session_started.connect(_on_session_started)
+	Events.session_ended.connect(_on_session_ended)
+	Events.player_joined.connect(_on_player_joined)
+	Events.player_left.connect(_on_player_left)
+	$Playing/Controls.text += ", F1 test menu" if OS.is_debug_build() else ""
+	_show_start("")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _playing.visible:
+		return
+	if event.is_action_pressed("pause"):
+		_set_paused(not _paused.visible and not _test_panel.visible)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("test_menu") and OS.is_debug_build() and not _paused.visible:
+		_test_panel.visible = not _test_panel.visible
+		_update_mouse()
+		get_viewport().set_input_as_handled()
+
+
+func _join() -> void:
+	var address := _address.text.strip_edges()
+	if address.is_empty():
+		_status.text = "Type the host's address first."
+		return
+	Events.join_requested.emit(address, int(_port.value))
+
+
+func _on_session_starting() -> void:
+	_player_ids.clear()
+	_status.text = "Connecting..."
+	_host_button.disabled = true
+	_join_button.disabled = true
+
+
+func _on_session_started(is_host: bool) -> void:
+	_start.hide()
+	_playing.show()
+	_address_hint.visible = is_host
+	if is_host:
+		var addresses := Net.local_addresses()
+		_address_hint.text = ADDRESS_HINT % (
+				" or ".join(addresses) if not addresses.is_empty() else "no home network found"
+		)
+	_update_players()
+	_set_paused(false)
+
+
+func _on_session_ended(reason: String) -> void:
+	_show_start(reason)
+
+
+func _on_player_joined(peer_id: int) -> void:
+	_player_ids.append(peer_id)
+	_update_players()
+
+
+func _on_player_left(peer_id: int) -> void:
+	_player_ids.erase(peer_id)
+	_update_players()
+
+
+func _show_start(message: String) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_playing.hide()
+	_paused.hide()
+	_test_panel.hide()
+	_start.show()
+	_status.text = message
+	_host_button.disabled = false
+	_join_button.disabled = false
+	_host_button.grab_focus()
+
+
+func _set_paused(paused: bool) -> void:
+	_paused.visible = paused
+	_test_panel.hide()
+	_update_mouse()
+	if paused:
+		%ResumeButton.grab_focus()
+
+
+func _update_mouse() -> void:
+	var in_menu := _paused.visible or _test_panel.visible
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if in_menu else Input.MOUSE_MODE_CAPTURED
+
+
+func _update_players() -> void:
+	_players.text = "Players: %d of %d" % [_player_ids.size() + 1, Net.MAX_PLAYERS]

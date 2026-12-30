@@ -1,0 +1,62 @@
+# OffSite
+
+A co-op motorcycle survival game, five years after people. Made with **Godot 4.8** (standard version, not .NET).
+
+The step-by-step plan and progress are in the [game creation plan](https://claude.ai/artifact/RbYot5T3HGR5FqYmkvhF81).
+
+## Open it
+
+1. Clone this repository with [GitHub Desktop](https://desktop.github.com) or git. Models and textures are stored in Git LFS, which GitHub Desktop handles for you. GitHub's "Download ZIP" leaves them out.
+2. In Godot 4.8, choose **Import** and pick `project.godot`.
+
+## Play it
+
+- **F5** starts the game straight away, as the host.
+- **Two players on one PC:** in **Debug > Customize Run Instances**, turn on multiple instances and set 2. After that F5 opens two windows, and the second one joins the first by itself.
+- **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
+- **F6** plays the scene that is open, such as `modules/world/test/terrain_test.tscn`.
+
+WASD moves, the mouse looks around, Space jumps, Esc opens the menu and F1 opens the test menu.
+
+## Modules
+
+Each part of the game is a folder in `modules`. `game` only puts them together, and `addons` holds other people's add-ons.
+
+| Module | What it does | Part of |
+| --- | --- | --- |
+| [core](modules/core) | Shared events, the item list, save files and the test menu list. Every other module may use it. Change it only after both of you agree. | Shared base |
+| [net](modules/net) | Hosting, joining, leaving, and who is connected. | Shared base |
+| [ui](modules/ui) | Menus, bars and the inventory screen. | Shared base |
+| [art](modules/art) | Models, materials, textures and shaders. | Shared base |
+| [player](modules/player) | Movement, camera, health, food and water. | Player side |
+| [motorcycle](modules/motorcycle) | Riding, parts, paint and the dashboard. | Player side |
+| [inventory](modules/inventory) | Backpack, bike luggage and storage boxes. | Player side |
+| [crafting](modules/crafting) | Recipes, campfire and workbench. | Player side |
+| [building](modules/building) | Tent, shelters and garden plots. | Player side |
+| [weapons](modules/weapons) | Guns, bullets and damage. | Player side |
+| [world](modules/world) | Terrain, rivers, roads and loading the map in pieces. | World side |
+| [climate](modules/climate) | Day and night, weather and seasons. | World side |
+| [places](modules/places) | Landmarks and loot spots. | World side |
+| [animals](modules/animals) | Wildlife, traps and fish. | World side |
+| [npcs](modules/npcs) | Traders and gangs. | World side |
+| [outposts](modules/outposts) | Camps, towns and raids. | World side |
+
+### Rules
+
+- A module does not call another module. It emits a signal on `Events` in core, and others listen. The `core` module is there for everyone to use, and only `game` puts modules together.
+- Items, recipes, animals, guns and bikes are data files. To add an item, duplicate a file in `modules/core/items/data` and give it a new `id`.
+- To add a button to the F1 test menu, call `TestMenu.add_button(self, "My module", "What it does", my_function)`.
+- Each step gets its own branch and pull request.
+- Only one person edits a scene file at a time.
+
+## Checks
+
+`tests/run_all.sh` runs the automatic checks, including a real four-player session without windows. It needs `godot` on the path, or `GODOT=/path/to/godot`.
+
+## Add-ons
+
+| Add-on | Version | Step 0 result |
+| --- | --- | --- |
+| [Terrain3D](https://github.com/TokisanGames/Terrain3D) | 1.1.0 | Kept, for Windows and Linux only |
+| [Godot Motion Blur](https://github.com/sphynx-owner/Godot-Motion-Blur-Addon) | commit a334825 | Kept, supports 4.8 since December 2026 |
+| [Easy Compositor](https://github.com/sphynx-owner/Easy-Compositor-Addon) | commit 96a6a56 | Kept, needed by the motion blur |
