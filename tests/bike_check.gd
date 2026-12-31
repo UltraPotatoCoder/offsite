@@ -179,25 +179,54 @@ func _check_standing() -> void:
 	await _ride(1.0, 0.5, 0.0)
 	var survivor: Survivor = _player.get_node("Survivor")
 	var sitting := survivor.hips_transform().origin.y - _bike.position.y
+	for kmh: float in [20.0, 45.0, 80.0]:
+		await _check_rider_lean(survivor, kmh)
+	_bike.place_at(Transform3D(Basis.IDENTITY, Vector3(6, 0, 20)))
+	await _ride(1.0, 0.3, 0.0)
 	var press := InputEventAction.new()
 	press.action = "stand_on_bike"
 	press.pressed = true
 	Input.parse_input_event(press)
 	await _ride(0.6, 0.3, 0.0)
 	_expect(survivor.hips_transform().origin.y - _bike.position.y > sitting + 0.2, "the rider stands up")
-	await _ride(0.6, 0.3, 1.0)
-	var body: Node3D = survivor.find_child("Chest")
-	_expect(_bike.lean > 0.3, "the bike still leans")
-	# How far the shoulders tip to the side. The chest also bends forward, so its z rotation is not that.
-	var tipped := asin(-body.global_basis.x.normalized().y)
-	print("the bike leans %.0f degrees, the standing rider %.0f" % [rad_to_deg(_bike.lean), rad_to_deg(tipped)])
-	_expect(tipped < _bike.lean * 0.7, "a standing rider leans less than the bike")
-	for hand in 2:
-		var held: Node3D = survivor.find_child("Hand" + ["Left", "Right"][hand])
-		_expect(held.global_position.distance_to(_bike._holds[hand].global_position) < 0.13, "both hands hold the bars")
+	for kmh: float in [20.0, 45.0, 80.0]:
+		await _check_rider_lean(survivor, kmh)
+	# Back to the start, because it would roll on into the wall.
+	_bike.place_at(Transform3D(Basis.IDENTITY, Vector3(6, 0, 20)))
 	Input.parse_input_event(press)
 	await _ride(0.6, 0.0, 0.0)
 	_expect(not _player.is_standing, "the rider sits down again")
+
+
+## Holds a speed through a turn to each side. The rider leans 5 degrees when slow and
+## 10 when fast, and the bike leans further.
+func _check_rider_lean(survivor: Survivor, kmh: float) -> void:
+	var chest: Node3D = survivor.find_child("Chest")
+	for side: float in [-1.0, 1.0]:
+		_bike.place_at(Transform3D(Basis.IDENTITY, Vector3(6, 0, 20)))
+		await _ride(0.1, 0.0, 0.0)
+		for i in 55:
+			var ahead := -_bike.global_basis.z
+			_bike.velocity += ahead * (kmh / 3.6 - _bike.velocity.dot(ahead))
+			await _ride(STEP * 1.01, 0.0, side)
+		var tipped := rad_to_deg(asin(-chest.global_basis.x.normalized().y)) * side
+		if side > 0.0:
+			print("at %.0f km/h the bike leans %.0f degrees and the rider %.1f" % [kmh, rad_to_deg(_bike.lean), tipped])
+		_expect(_bike.lean * side > 0.4, "the bike leans at %.0f km/h" % kmh)
+		if kmh < 30.0:
+			_expect(tipped > 3.0 and tipped < 5.2, "a slow rider leans at most 5 degrees")
+		elif kmh > 60.0:
+			_expect(tipped > 8.0 and tipped < 10.2, "a fast rider leans at most 10 degrees")
+		else:
+			_expect(tipped > 5.2 and tipped < 9.8, "the limit grows smoothly with speed")
+		_expect_holding(survivor)
+
+
+func _expect_holding(survivor: Survivor) -> void:
+	for i in 4:
+		var limb: Node3D = survivor.find_child(["HandLeft", "HandRight", "FootLeft", "FootRight"][i])
+		_expect(limb.global_position.distance_to(_bike._holds[i].global_position) < (0.12 if i < 2 else 0.17),
+				"the %s stays in place" % limb.name)
 
 
 func _check_falls() -> void:

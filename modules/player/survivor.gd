@@ -6,6 +6,14 @@ extends Node3D
 ## On foot this node is at the feet. On a bike it is at the seat.
 
 const SMOOTHING := 14.0
+## The most the rider leans to each side on a bike, riding slowly and riding fast. It
+## grows smoothly between the two speeds. The bike leans further, under the rider.
+const SLOW_LEAN := deg_to_rad(5.0)
+const FAST_LEAN := deg_to_rad(10.0)
+const SLOW_KMH := 30.0
+const FAST_KMH := 60.0
+## The rider reaches that limit when the bike leans this far.
+const FULL_BIKE_LEAN := deg_to_rad(25.0)
 const EYES := Vector3(0.0, 0.195, -0.10)
 ## Limbs that become a physics body in a fall: where the bone ends, how thick it is,
 ## how heavy it is, and how far it swings. A hinge has its lowest and highest angle.
@@ -26,8 +34,8 @@ const FALLING := {
 var _limbs: Dictionary[String, Node3D] = {}
 var _rest: Dictionary[String, Transform3D] = {}
 var _bodies: Dictionary[String, RigidBody3D] = {}
-## From 0 on the seat to 1 up on the pegs.
-var _upright := 0.0
+## How far the rider leans on the bike. Positive is to the right.
+var _lean := 0.0
 var _step := 0.0
 var _facing := 0.0
 
@@ -64,10 +72,9 @@ func eye_position() -> Vector3:
 	return _limbs["Head"].to_global(EYES)
 
 
-## How much of the bike's lean the view follows in first person. Less when standing,
-## because the head stays more upright.
-func view_lean() -> float:
-	return lerpf(0.5, 0.2, _upright)
+## How far the rider leans to the side on a bike, which the view in first person follows.
+func lean() -> float:
+	return _lean
 
 
 func hips_transform() -> Transform3D:
@@ -117,28 +124,31 @@ func walk(moving: Vector3, on_floor: bool, delta: float) -> void:
 
 ## Riding a bike. [param holds] is what the hands and feet are on: left hand, right hand,
 ## left foot, right foot. [param standing] goes from 0 on the seat to 1 up on the pegs,
-## where the bike leans under the rider, who stays more upright.
-func ride(holds: Array[Node3D], standing: float) -> void:
-	_upright = standing
+## and the bike leans under the rider, who stays more upright. [param speed] is in m/s.
+func ride(holds: Array[Node3D], standing: float, speed: float) -> void:
 	_facing = 0.0
 	$Model.rotation.y = 0.0
-	var on_seat := Vector3(0.0, 0.085, 0.0)
-	var lean := asin(clampf(-global_basis.x.y, -1.0, 1.0)) * standing
-	# The legs swing back a little towards upright, the chest more, and the head the most.
-	var legs := lean * 0.2
-	var chest := lean * 0.35
+	var bike_lean := asin(clampf(-global_basis.x.y, -1.0, 1.0))
+	var most := lerpf(SLOW_LEAN, FAST_LEAN, smoothstep(SLOW_KMH, FAST_KMH, speed * 3.6))
+	_lean = most * clampf(bike_lean / FULL_BIKE_LEAN, -1.0, 1.0)
+	# How far the body swings back from the bike's lean, around the seat or the pegs.
+	var back := bike_lean - _lean
+	var on_seat := Vector3(0.0, 0.085 + absf(back) * 0.08, 0.0).rotated(Vector3.BACK, back)
 	var pegs := to_local((holds[2].global_position + holds[3].global_position) / 2.0)
-	var on_pegs := pegs + Vector3(0.0, 0.88 - absf(lean) * 0.12, 0.06).rotated(Vector3.BACK, legs)
+	var on_pegs := pegs + Vector3(0.0, 0.88 - absf(back) * 0.35, 0.06 - absf(back) * 0.1).rotated(Vector3.BACK, back * 0.7)
+	var hips := Basis(Vector3.BACK, back) * Basis(Vector3.RIGHT, lerpf(-0.22, -0.42, standing))
 	_pose({
-		"Hips": Vector3(lerpf(-0.22, -0.42, standing), 0.0, legs),
-		"Chest": Vector3(lerpf(-0.22, -0.38, standing), 0.0, chest),
-		"Head": Vector3(lerpf(0.38, 0.62, standing), 0.0, lean * 0.3),
+		"Hips": hips.get_euler(),
+		"Chest": Vector3(lerpf(-0.22, -0.38 - absf(back) * 0.4, standing), 0.0, 0.0),
+		"Head": Vector3(lerpf(0.38, 0.62 + absf(back) * 0.4, standing), 0.0, 0.0),
 	}, on_seat.lerp(on_pegs, standing) - _rest["Hips"].origin, 1.0)
 	for i in 2:
 		var side: String = ["Left", "Right"][i]
 		var out := global_basis.x * (-1.0 if i == 0 else 1.0)
 		var wrist := holds[i].global_position + global_basis * Vector3(0.0, 0.035, 0.075)
+		# The elbows hang from the body, so they do not tip with the bike.
 		var elbow := (out * 0.9 - global_basis.y * 0.8 + global_basis.z * 0.3).normalized()
+		elbow = elbow.rotated(global_basis.z.normalized(), back)
 		_reach("UpperArm" + side, "LowerArm" + side, "Hand" + side, wrist, elbow, -1.0)
 		_limbs["Hand" + side].global_basis = global_basis * Basis.from_euler(Vector3(1.25, 0.0, 0.0))
 		var ankle := holds[i + 2].global_position + global_basis * Vector3(0.0, 0.115, 0.06)
