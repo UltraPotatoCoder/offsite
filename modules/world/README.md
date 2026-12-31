@@ -14,6 +14,7 @@ The map is 16 x 16 km, with its middle at 0, 0 and the sea at height 0. North is
 | `scatter.gd` | Shows trees, bushes and rocks in pieces around the camera, and makes the close ones solid. |
 | `grass/` | Grass and flowers up to about 200 m from the camera, placed by the graphics card. |
 | `water.gd` | Rivers and the sea. |
+| `trails/` | Dust behind the wheels and the marks they leave. `GROUNDS` in `trails.gd` sets the look for each kind of ground. The newest puff or mark replaces the oldest, so the cost has a limit. |
 | `bridges.tscn` | Every bridge. |
 | `data/` | The finished map. Made by the scripts below, so do not edit it by hand. |
 

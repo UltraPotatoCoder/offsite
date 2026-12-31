@@ -70,6 +70,11 @@ func _run() -> void:
 		_finish("a player moved someone else's bike")
 		return
 
+	# Dust and tyre marks are made on each PC from what it hears about the wheels.
+	var rolling := {}
+	Events.wheel_rolled.connect(func(wheel: Node3D, _place: Vector3, _up: Vector3, speed: Vector3, _slip: float) -> void:
+		if speed.length() > 1.0:
+			rolling[wheel] = true)
 	bike.set_physics_process(false)
 	for i in 90:
 		await get_tree().physics_frame
@@ -77,6 +82,9 @@ func _run() -> void:
 	if not await _until(func() -> bool: return $Bikes.get_children().slice(0, _expected).all(
 			func(seen: Motorcycle) -> bool: return seen.position.z < -4.0)):
 		_finish("did not see every bike move")
+		return
+	if rolling.size() != _expected * 2:
+		_finish("saw %d of %d wheels roll" % [rolling.size(), _expected * 2])
 		return
 	# Ride into the wall. Everyone has to see everyone fall, and then get up.
 	var fallen := {}

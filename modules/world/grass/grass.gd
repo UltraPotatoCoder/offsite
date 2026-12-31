@@ -50,6 +50,7 @@ var _emitters: Array[GPUParticles3D] = []
 var _squares: Array[Vector2i] = []
 ## One for each layer.
 var _materials: Array[ShaderMaterial] = []
+var _look := ShaderMaterial.new()
 
 
 func _ready() -> void:
@@ -90,6 +91,13 @@ func _ready() -> void:
 			add_child(emitter)
 			_emitters.append(emitter)
 			_squares.append(Vector2i.MAX)
+
+
+## Makes the grass lie down where [param picture] is white. [param area] is the middle of
+## the picture in the world, x and z, and then its width in metres.
+func press_down(picture: Texture2D, area: Vector3) -> void:
+	_look.set_shader_parameter("pressed", picture)
+	_look.set_shader_parameter("pressed_area", area)
 
 
 func _process(_delta: float) -> void:
@@ -149,9 +157,8 @@ func _clump() -> ArrayMesh:
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corners[i])
 	tool.index()
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://modules/world/grass/grass.gdshader")
-	material.set_shader_parameter("leaves", preload("res://modules/art/foliage/leaves.png"))
-	material.set_shader_parameter("ground", GROUND)
-	tool.set_material(material)
+	_look.shader = preload("res://modules/world/grass/grass.gdshader")
+	_look.set_shader_parameter("leaves", preload("res://modules/art/foliage/leaves.png"))
+	_look.set_shader_parameter("ground", GROUND)
+	tool.set_material(_look)
 	return tool.commit()

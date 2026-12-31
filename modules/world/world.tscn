@@ -9,6 +9,7 @@
 [ext_resource type="Terrain3DAssets" path="res://modules/art/ground/ground.tres" id="7"]
 [ext_resource type="Terrain3DMaterial" path="res://modules/art/ground/ground_material.tres" id="8"]
 [ext_resource type="PackedScene" path="res://modules/world/bridges.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://modules/world/trails/trails.tscn" id="10"]
 
 [node name="World" type="Node3D"]
 script = ExtResource("1")
@@ -34,3 +35,7 @@ script = ExtResource("4")
 terrain = NodePath("../Terrain")
 
 [node name="Bridges" parent="." instance=ExtResource("9")]
+
+[node name="Trails" parent="." node_paths=PackedStringArray("world", "grass") instance=ExtResource("10")]
+world = NodePath("..")
+grass = NodePath("../Grass")

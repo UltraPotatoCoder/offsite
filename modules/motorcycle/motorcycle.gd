@@ -80,6 +80,9 @@ var _seconds_sunk := 0.0
 var _front_depth := 0.0
 var _rear_depth := 0.0
 var _last_dry := Transform3D.IDENTITY
+## How fast the bike is gaining speed, smoothed. Negative when braking.
+var _gain := 0.0
+var _speed_before := 0.0
 ## Left hand, right hand, left foot, right foot.
 var _holds: Array[Node3D] = []
 
@@ -231,6 +234,7 @@ func _process(delta: float) -> void:
 		_rear.push = lerpf(_rear.push, net_wheels.y, follow)
 		_apply_rotation()
 		_visual.global_transform = global_transform
+	_report_wheels(delta)
 	_visual.rotate_object_local(Vector3.BACK, -lean)
 	_move_parts(delta)
 	var too_deep := is_ridden_by_me() and _front_depth > data.wading_depth
@@ -646,6 +650,24 @@ func _move_parts(delta: float) -> void:
 	_rear.arm.basis = _rear.arm_rest.basis * Basis(Vector3.RIGHT, _rear.push / 0.6)
 	for wheel: Wheel in [_front, _rear]:
 		wheel.tyre.rotate_object_local(Vector3.RIGHT, -speed / wheel.hub.y * delta)
+
+
+## Tells the ground where the wheels roll, for dust and marks. It is worked out from what
+## every PC knows about the bike, so it is the same for all players.
+func _report_wheels(delta: float) -> void:
+	var along := get_speed()
+	_gain = lerpf(_gain, (along - _speed_before) / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
+	_speed_before = along
+	if rider_id == 0:
+		return
+	var speed := velocity if _is_mine() else net_velocity
+	var sliding := clampf((absf(speed.dot(global_basis.x)) - 0.8) / 4.0, 0.0, 1.0)
+	# Pulling away hard spins the wheel, and braking hard drags it.
+	var dragging := clampf((_gain - 4.0) / 6.0 if _gain > 0.0 else (-_gain - 5.0) / 5.0, 0.0, 1.0)
+	for wheel: Wheel in [_front, _rear]:
+		if wheel.push > -data.droop_travel + 0.002:
+			var place := _visual.to_global(Vector3(0.0, wheel.push, wheel.hub.z))
+			Events.wheel_rolled.emit(wheel.tyre, place, _visual.global_basis.y, speed, maxf(sliding, dragging))
 
 
 func _make_wheel(arm: String, tyre: String) -> Wheel:
