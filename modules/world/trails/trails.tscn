@@ -76,6 +76,6 @@ multimesh = SubResource("marks")
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1500, 0)
 projection = 1
 current = true
-size = 128.0
+size = 256.0
 near = 1.0
 far = 2000.0

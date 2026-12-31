@@ -33,7 +33,8 @@ signal riders_requested
 signal rider_thrown(peer_id: int, speed: Vector3, impact: float)
 ## Sent every frame for each wheel that touches the ground at [param place]. [param up]
 ## points away from the ground, and [param slip] goes from 0 when rolling to 1 when sliding.
-signal wheel_rolled(wheel: Node3D, place: Vector3, up: Vector3, speed: Vector3, slip: float)
+## [param leader] is the wheel that this one follows, null for a front wheel.
+signal wheel_rolled(wheel: Node3D, place: Vector3, up: Vector3, speed: Vector3, slip: float, leader: Node3D)
 
 # Health, sent by the player module about the player on this PC.
 signal health_changed(health: float, max_health: float)

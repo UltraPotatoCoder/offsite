@@ -31,7 +31,7 @@ void vertex() {
 	vec2 on_picture = (foot.xz - pressed_area.xy) / pressed_area.z;
 	float edge = max(abs(on_picture.x), abs(on_picture.y));
 	float down = textureLod(pressed, on_picture + 0.5, 0.0).r * smoothstep(0.5, 0.4, edge);
-	place.y = mix(place.y, foot.y + (place.y - foot.y) * 0.22, down);
+	place.y = mix(place.y, foot.y + (place.y - foot.y) * 0.4, down);
 	float quick = sin(TIME * 2.6 + place.x * 1.3 + place.z * 0.9);
 	vec3 push = (wind_push(place.xz, TIME) * 0.17 + vec3(0.05 * quick, 0.0, 0.03 * quick)) * up * up * grown * (1.0 - down);
 	push.y -= 0.35 * length(push.xz);

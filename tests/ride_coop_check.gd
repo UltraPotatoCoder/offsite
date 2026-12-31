@@ -72,7 +72,7 @@ func _run() -> void:
 
 	# Dust and tyre marks are made on each PC from what it hears about the wheels.
 	var rolling := {}
-	Events.wheel_rolled.connect(func(wheel: Node3D, _place: Vector3, _up: Vector3, speed: Vector3, _slip: float) -> void:
+	Events.wheel_rolled.connect(func(wheel: Node3D, _place: Vector3, _up: Vector3, speed: Vector3, _slip: float, _leader: Node3D) -> void:
 		if speed.length() > 1.0:
 			rolling[wheel] = true)
 	bike.set_physics_process(false)

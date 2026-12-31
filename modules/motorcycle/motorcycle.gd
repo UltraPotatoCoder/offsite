@@ -678,7 +678,8 @@ func _report_wheels(delta: float) -> void:
 	for wheel: Wheel in [_front, _rear]:
 		if wheel.push > -data.droop_travel + 0.002:
 			var place := _visual.to_global(Vector3(0.0, wheel.push, wheel.hub.z))
-			Events.wheel_rolled.emit(wheel.tyre, place, _visual.global_basis.y, speed, maxf(sliding, dragging))
+			Events.wheel_rolled.emit(wheel.tyre, place, _visual.global_basis.y, speed,
+					maxf(sliding, dragging), _front.tyre if wheel == _rear else null)
 
 
 func _make_wheel(arm: String, tyre: String) -> Wheel:
