@@ -29,7 +29,13 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var lean_amount: float = 0.5
 
 @export_group("Slip and wobble")
+## Seconds of pushing hard before the back slips fully, in a corner, on the throttle, on
+## the brakes and with Space.
+@export_range(0.1, 5.0, 0.1, "suffix:s") var slip_build: float = 1.0
+## Seconds for a full slip to fade once the rider eases off.
+@export_range(0.1, 5.0, 0.1, "suffix:s") var slip_fade: float = 0.5
 ## The most the back slides out in a hard corner on full throttle. Less throttle, less slip.
+## Space slides it out much further.
 @export_range(0.0, 30.0, 0.5, "suffix:°") var rear_slip: float = 11.0
 ## Above this speed the tail starts to wobble.
 @export_range(5.0, 80.0, 0.5, "suffix:m/s") var wobble_from: float = 19.5

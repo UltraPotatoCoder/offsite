@@ -247,7 +247,7 @@ func _check_tail() -> void:
 		# Being put at speed in one step is not wheel spin.
 		_bike._gain = 0.0
 		Events.wheel_rolled.connect(watch)
-		await _ride(0.5, 0.4, 1.0)
+		await _ride(0.8, 0.4, 1.0)
 		Events.wheel_rolled.disconnect(watch)
 		slips.append(rad_to_deg(_bike._slide_angle()))
 

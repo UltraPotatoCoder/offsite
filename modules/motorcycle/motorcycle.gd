@@ -19,8 +19,10 @@ const MAX_PITCH := 1.15
 const MAX_LEAN := 0.95
 ## How high the weight sits, which makes the nose dive when braking.
 const WEIGHT_HEIGHT := 0.4
-## The most the back slides out, in radians.
+## The most the back slides out with Space, in radians.
 const MAX_SLIDE := 0.75
+## How much of the side grip is left in a full slide.
+const SLIDE_GRIP := 0.45
 ## Sliding at this angle counts as a full slide, for dust and tracks.
 const FULL_SLIDE := 0.55
 ## Holding the brake this long after stopping rolls the bike back.
@@ -83,9 +85,14 @@ var _brake := 0.0
 ## The rider stands on the pegs, and how far up they are, from 0 to 1.
 var _rider_stands := false
 var _standing := 0.0
-## How far the back is out, in radians: from slipping in a corner, and from the wobble.
-## Positive points the nose to the right.
+## How hard the rear tyre has been pushed in a corner, from -1 to 1, and how far the rear
+## brake has thrown the back out, from 0 to 1. Both build up and fade over time.
+var _load := 0.0
+var _skid := 0.0
+## How far the back is out, in radians: from slipping in a corner, from the rear brake, and
+## from the wobble. Positive points the nose to the right.
 var _slip := 0.0
+var _slide := 0.0
 var _wobble := 0.0
 var _wobble_time := 0.0
 ## The speed that belongs to where the bike is drawn, which follows a little late on other PCs.
@@ -120,6 +127,8 @@ class Wheel:
 	var push := 0.0
 	var touches := false
 	var normal := Vector3.UP
+	## The slip that dust and tracks see, from 0 to 1.
+	var slip := 0.0
 
 
 func _ready() -> void:
@@ -183,6 +192,7 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 	_touch_ground(_rear, gravity, delta)
 	steering = move_toward(steering, steer, STEERING_SPEED * delta)
 	_standing = move_toward(_standing, float(_rider_stands), delta / STAND_UP_SECONDS)
+	_skid = move_toward(_skid, float(skid), delta / (data.slip_build if skid else data.slip_fade))
 	_front_depth = _depth_at(_front)
 	_rear_depth = _depth_at(_rear)
 
@@ -190,9 +200,9 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 		var normal := (_front.normal + _rear.normal).normalized()
 		var weight := gravity * maxf(normal.y, 0.0)
 		_push_along(throttle, skid, weight, delta)
-		_turn(throttle, skid, gravity, weight, delta)
+		_turn(throttle, gravity, weight, delta)
 	else:
-		_swing_tail(0.0, false, delta)
+		_swing_tail(0.0, delta)
 		_corner_towards(0.0, delta)
 		_lean_towards(steering * 0.2, delta)
 		# The nose slowly follows the direction of travel.
@@ -445,11 +455,13 @@ func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> vo
 	if braking or skid:
 		wanted = data.braking * _brake
 		if skid:
-			wanted = maxf(wanted, 0.0) + data.rear_braking * (0.4 if braking else 1.0)
+			wanted += data.rear_braking * lerpf(0.4, 1.0, _skid) * (0.4 if braking else 1.0)
 		# The front wheel does most of the braking.
 		most = data.braking_grip * hold * (
 				(0.65 if _front.touches else 0.0) + (0.35 if _rear.touches else 0.0))
 		wanted = -signf(speed) * minf(wanted, absf(speed) / delta)
+		# Braking works against the path, which the nose points away from in a slide.
+		forward = forward.rotated(global_basis.y, _slip + _slide)
 	elif reversing:
 		wanted = 6.0 * throttle if speed > -data.reverse_speed else 0.0
 	elif throttle > 0.0:
@@ -470,47 +482,43 @@ func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> vo
 
 
 ## Turns the bike, leans it into the corner, and keeps it from sliding sideways.
-func _turn(throttle: float, skid: bool, gravity: float, weight: float, delta: float) -> void:
+func _turn(throttle: float, gravity: float, weight: float, delta: float) -> void:
 	var speed := velocity.dot(-global_basis.z)
-	var fast := absf(speed)
-	# Braking leaves a little less grip for the corner.
+	# The speed along the path, which the nose points away from in a slide.
+	var fast := absf(speed) / cos(_slip + _slide)
+	# Braking leaves a little less grip for the corner, and sliding a lot less.
 	var hold := weight * lerpf(1.0, data.standing_grip, _standing)
-	var side_grip := data.cornering_grip * hold * (1.0 - 0.2 * _brake)
+	var side_grip := data.cornering_grip * hold * (1.0 - 0.2 * _brake) * lerpf(1.0, SLIDE_GRIP, _skid)
 	var tightest := minf(fast * fast / data.turning_radius, side_grip)
 	_corner_towards(steering * tightest / gravity * signf(speed), delta)
 	_lean_towards(clampf(atan(_corner) * data.lean_amount + _wobble, -MAX_LEAN, MAX_LEAN), delta)
 
 	var most := fast / data.turning_radius
 	var turn_speed := clampf(gravity * _corner / maxf(fast, 0.5), -most, most)
-	if skid and fast > 3.0:
-		var slide := atan2(velocity.dot(global_basis.x), fast)
-		# The back swings out until it slides far enough, and follows the bars.
-		turn_speed += steering * 1.8 * clampf(1.0 + slide * signf(steering) / MAX_SLIDE, 0.0, 1.0)
 	_yaw -= turn_speed * delta
-	# The back slips when the corner takes most of the grip, and more so under power.
+	# The back slips when the corner takes most of the grip, and more on the throttle or the
+	# brakes. In a slide with Space that takes over.
 	var corner := clampf(_corner * gravity / maxf(side_grip, 0.1), -1.0, 1.0)
-	var power := lerpf(0.35, 1.0, clampf(throttle, 0.0, 1.0)) * smoothstep(2.0, 8.0, speed)
-	_swing_tail(corner * power, skid, delta)
+	var push := lerpf(0.35, 1.0, maxf(clampf(throttle, 0.0, 1.0), 0.8 * _brake))
+	_swing_tail(corner * push * smoothstep(2.0, 8.0, speed) * (1.0 - _skid), delta)
 	# The tyres hold the bike on its path, which the nose points away from when it slips.
-	var side := global_basis.x.rotated(global_basis.y, _slip)
+	var side := global_basis.x.rotated(global_basis.y, _slip + _slide)
 	var sideways := velocity.dot(side)
-	var stop := (0.4 if skid else 1.3) * side_grip * delta
+	var stop := 1.3 * side_grip * delta
 	velocity -= side * clampf(sideways, -stop, stop)
 
 
 ## Slips the back out in a corner and wobbles it at high speed. The bike swings around its
-## front wheel, and the path stays where the rider steers. [param slip] goes from -1 to 1.
-func _swing_tail(slip: float, skid: bool, delta: float) -> void:
+## front wheel, and the path stays where the rider steers. [param slip] is how hard the rear
+## tyre is pushed now, from -1 to 1. The longer that lasts, the further the back goes out.
+func _swing_tail(slip: float, delta: float) -> void:
 	var before := _slip + _wobble
 	var speed := velocity.dot(-global_basis.z)
 	var calm := lerpf(1.0, data.standing_slip, _standing)
-	var most := deg_to_rad(data.rear_slip)
-	if skid:
-		# The rear brake throws the back out by itself. Go on from there when it lets go.
-		_slip = clampf(atan2(-velocity.dot(global_basis.x), maxf(speed, 1.0)), -most, most)
-		before = _slip + _wobble
-	else:
-		_slip = lerpf(_slip, slip * most * calm, 1.0 - exp(-6.0 * delta))
+	var smooth := 1.0 - exp(-6.0 * delta)
+	var growing := absf(slip) > absf(_load) and slip * _load >= 0.0
+	_load = move_toward(_load, slip, delta / (data.slip_build if growing else data.slip_fade))
+	_slip = lerpf(_slip, _load * deg_to_rad(data.rear_slip) * calm, smooth)
 
 	var full := maxf(data.top_speed, data.wobble_from + 1.0)
 	var fast := clampf(inverse_lerp(data.wobble_from, full, speed), 0.0, 1.2)
@@ -522,6 +530,15 @@ func _swing_tail(slip: float, skid: bool, delta: float) -> void:
 	_wobble = lerpf(_wobble, wave * fast * deg_to_rad(data.wobble) * calm, 1.0 - exp(-20.0 * delta))
 
 	var swing := _slip + _wobble - before
+	# With Space the back follows the bars, and goes out as far as the slide has built up.
+	var target := 0.0
+	if is_on_ground():
+		target = steering * MAX_SLIDE * _skid * smoothstep(2.0, 5.0, speed)
+	var slide := lerpf(_slide, target, smooth)
+	# When it fades the nose stays where it points, and the path comes back to it.
+	if absf(slide) > absf(_slide):
+		swing += slide - _slide
+	_slide = slide
 	global_position += global_basis.x * swing * _front.hub.z
 	_yaw -= swing
 	_apply_rotation()
@@ -619,7 +636,10 @@ func _set_place(place: Transform3D) -> void:
 func _settle() -> void:
 	_corner = 0.0
 	_corner_speed = 0.0
+	_load = 0.0
+	_skid = 0.0
 	_slip = 0.0
+	_slide = 0.0
 	_wobble = 0.0
 
 
@@ -731,7 +751,7 @@ func _move_parts(delta: float) -> void:
 	_front.arm.position = _front.arm_rest.origin + Vector3.UP * _front.push
 	_rear.arm.basis = _rear.arm_rest.basis * Basis(Vector3.RIGHT, _rear.push / 0.6)
 	# Pulling away hard spins the rear wheel faster than the ground goes by.
-	var spin := 4.0 * clampf((_gain - 4.0) / 4.0, 0.0, 1.0)
+	var spin := 8.0 * _rear.slip * clampf(_gain / 4.0, 0.0, 1.0)
 	_front.tyre.rotate_object_local(Vector3.RIGHT, -speed / _front.hub.y * delta)
 	_rear.tyre.rotate_object_local(Vector3.RIGHT, -(speed + spin) / _rear.hub.y * delta)
 
@@ -748,6 +768,8 @@ func _report_wheels(delta: float) -> void:
 	_gain = lerpf(_gain, (along - _speed_before) / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
 	_speed_before = along
 	if rider_id == 0:
+		_front.slip = 0.0
+		_rear.slip = 0.0
 		return
 	# The slip of normal riding stays small. Only the rear brake or a bad landing slides fully.
 	var sliding := minf(clampf((absf(_seen_velocity.dot(global_basis.x)) - 0.8) / 4.0, 0.0, 1.0),
@@ -756,11 +778,17 @@ func _report_wheels(delta: float) -> void:
 	var spinning := clampf((_gain - 4.0) / 6.0, 0.0, 1.0)
 	var dragging := clampf((-_gain - 5.0) / 5.0, 0.0, 1.0)
 	for wheel: Wheel in [_front, _rear]:
-		if wheel.push > -data.droop_travel + 0.002:
-			var place := _visual.to_global(Vector3(0.0, wheel.push, wheel.hub.z))
+		var on_ground := wheel.push > -data.droop_travel + 0.002
+		var slip := 0.0
+		if on_ground:
 			# The front wheel follows the path and hardly slides.
-			var slip := maxf(sliding * 0.3 if wheel == _front else maxf(sliding, spinning), dragging)
-			Events.wheel_rolled.emit(wheel.tyre, place, _visual.global_basis.y, _seen_velocity, slip,
+			slip = maxf(sliding * 0.3 if wheel == _front else maxf(sliding, spinning), dragging)
+		# It builds up and fades like the slip itself.
+		var seconds := data.slip_build if slip > wheel.slip else data.slip_fade
+		wheel.slip = move_toward(wheel.slip, slip, delta / seconds)
+		if on_ground:
+			var place := _visual.to_global(Vector3(0.0, wheel.push, wheel.hub.z))
+			Events.wheel_rolled.emit(wheel.tyre, place, _visual.global_basis.y, _seen_velocity, wheel.slip,
 					_front.tyre if wheel == _rear else null)
 
 

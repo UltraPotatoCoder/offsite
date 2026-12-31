@@ -14,7 +14,7 @@ Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb, a wal
 | W | Throttle |
 | S | Both brakes. Keep holding after stopping to roll back |
 | A, D | Steer |
-| Space | Rear brake, which makes the back slide out |
+| Space | Rear brake. The longer you hold it while steering, the further the back slides out |
 | C | Stand up on the pegs, or sit down. Standing gives more grip, less slip and less wobble |
 | Mouse | Look around |
 | V | Three camera distances, then first person |
@@ -38,7 +38,7 @@ The F1 test menu has "Bring a bike to me".
 
 ## How it works
 
-- `motorcycle.gd` has its own physics: three rays per wheel, a spring that stiffens as it is pressed in, a nose that dives under braking, and grip limited by the slope. How hard it corners and how far it leans are separate numbers. The back slips out a little in corners, more under power, and the tail wobbles above `wobble_from`. Both swing the bike around its front wheel. All riding goes through `drive(throttle, steer, skid, delta)`.
+- `motorcycle.gd` has its own physics: three rays per wheel, a spring that stiffens as it is pressed in, a nose that dives under braking, and grip limited by the slope. How hard it corners and how far it leans are separate numbers. The back slips out a little in corners, more on the throttle or the brakes, and much further with Space. It builds up over `slip_build` seconds and fades over `slip_fade`. The tail wobbles above `wobble_from`. All of it swings the bike around its front wheel. All riding goes through `drive(throttle, steer, skid, delta)`.
 - The rider's PC moves the bike, and the host decides who rides it. A parked bike does not move.
 - Other modules hear about it through `Events.ride_started`, `ride_ended` and `rider_thrown`. `Events.wheel_rolled` tells where each wheel touches the ground, which the world module turns into dust and tyre marks.
 - `data/*.tres` holds the numbers for a bike: speed, brakes, grip, suspension, where the rider sits, and how hard a crash has to be. To add a bike, add a data file and a scene that inherits `motorcycle.tscn` with another model.
