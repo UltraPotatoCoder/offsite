@@ -8,7 +8,7 @@ Test scene: `test/motion_blur_test.tscn`.
 
 | Folder | What is in it | Made by |
 | --- | --- | --- |
-| `ground` | The 12 painted ground textures. | `build/build_textures.gd` |
+| `ground` | The 12 painted ground textures, with their height, which Terrain3D uses to give the ground real cracks and stones. | `build/build_textures.gd` |
 | `foliage` | Trees, bushes, rocks and leaves. | `build/build_plants.gd` |
 | `structures` | Ruins, vehicles, signs and lamps. | `build/build_structures.gd` |
 

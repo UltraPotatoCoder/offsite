@@ -5,7 +5,10 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, std430) writeonly buffer Albedo { uint albedo[]; };
 layout(set = 0, binding = 1, std430) writeonly buffer Normal { uint normals[]; };
-layout(push_constant, std430) uniform Params { int size; int id; int foliage; int row; } params;
+layout(push_constant, std430) uniform Params {
+	int size; int id; int foliage; int row; // the first row to paint
+	float steep; // height of the ground texture, in pixels
+} params;
 
 uint hash(uvec3 v) {
 	uint h = v.x * 0x9E3779B1u ^ v.y * 0x85EBCA77u ^ v.z * 0xC2B2AE3Du;
@@ -115,8 +118,12 @@ vec4 ground(int id, vec2 uv, out float rough) {
 		vec4 big = cells(q, 5, 72 + id, 0.9);
 		vec4 small = cells(q, 13, 82 + id, 0.9);
 		// Every facet leans its own way, which gives flat faces with hard edges.
-		float lean = dot(big.zw, rnd2(ivec2(big.y * 9999.0, 1), 5) - 0.5) * 1.3 + dot(small.zw, rnd2(ivec2(small.y * 9999.0, 2), 5) - 0.5) * 0.5;
-		h = 0.5 + 0.35 * lean + 0.22 * (big.y - 0.5) + 0.10 * (small.y - 0.5);
+		float lean_big = dot(big.zw, rnd2(ivec2(big.y * 9999.0, 1), 5) - 0.5) * 1.3;
+		float lean_small = dot(small.zw, rnd2(ivec2(small.y * 9999.0, 2), 5) - 0.5) * 0.5;
+		float lean = lean_big + lean_small;
+		// They meet at the same height, because a jump would show as a jagged line.
+		float in_big = smoothstep(0.0, 0.06, big.x), in_small = smoothstep(0.0, 0.10, small.x);
+		h = 0.5 + in_big * (0.35 * lean_big + 0.22 * (big.y - 0.5) + in_small * (0.35 * lean_small + 0.10 * (small.y - 0.5)));
 		float crack = smoothstep(0.0, 0.035, big.x);
 		float light = 0.25 + 0.5 * big.y + 0.22 * small.y + 0.35 * (soft - 0.5);
 		col = id == 3 ? ramp(hex(0x5E625Fu), hex(0x81847Fu), hex(0xA7A89Fu), light) : ramp(hex(0x91492Bu), hex(0xB66A40u), hex(0xD79362u), light);
@@ -142,23 +149,35 @@ vec4 ground(int id, vec2 uv, out float rough) {
 		vec2 q = uv + 0.035 * vec2(fbm(uv, 7, 3, 120), fbm(uv, 7, 3, 121));
 		vec4 plate = cells(q, 4, 122, 0.95);
 		vec4 bit = cells(q, 11, 130, 0.95);
+		vec4 hair = cells(q + 0.01 * vec2(noise(uv, 40, 123), noise(uv, 40, 124)), 19, 125, 1.0);
 		float broken = smoothstep(0.50, 0.62, fbm(uv, 4, 3, 135));
-		float crack = min(smoothstep(0.008, 0.035, plate.x), mix(1.0, smoothstep(0.01, 0.05, bit.x), broken));
-		float grain = rnd(ivec2(uv * float(params.size) / 2.0), 9);
+		float ragged = 0.016 * (fbm(uv, 44, 3, 126) - 0.5);
+		float wide = mix(0.7, 1.5, noise(uv, 5, 127));
+		float edge = plate.x + ragged;
+		// 0 at the bottom of a crack, 1 on top of the slab.
+		float crack = min(smoothstep(0.006 * wide, 0.032 * wide, edge), mix(1.0, 0.25 + 0.75 * smoothstep(0.012, 0.055, bit.x + 2.0 * ragged), broken));
+		float thin = (1.0 - smoothstep(0.0, 0.035, hair.x)) * smoothstep(0.52, 0.66, noise(uv, 6, 128)) * crack;
+		float grain = rnd(ivec2(uv * float(params.size)), 9), worn = fbm(uv, 90, 2, 129);
 		col = ramp(hex(0x57585Au), hex(0x6B6C6Bu), hex(0x83827Du), 0.35 * plate.y + 0.2 * bit.y * broken + 0.6 * soft - 0.05);
-		col *= 0.95 + 0.10 * grain;
-		vec3 weed = ramp(hex(0x3A5520u), hex(0x5C7E2Fu), hex(0x86A042u), noise(uv, 60, 140));
-		float green = smoothstep(0.45, 0.65, fbm(uv, 6, 3, 141));
-		col = mix(mix(hex(0x33302Bu), weed, green), col, crack);
-		h = 0.35 + 0.45 * crack + 0.1 * plate.y;
+		col *= (0.95 + 0.10 * grain) * (0.90 + 0.20 * worn) * (1.0 - 0.45 * thin);
+		// The rim is chipped and pale, the sides are dark, and there is soil at the bottom.
+		col *= 1.0 + 0.20 * smoothstep(0.030 * wide, 0.040 * wide, edge) * (1.0 - smoothstep(0.045 * wide, 0.075 * wide, edge));
+		vec3 soil = ramp(hex(0x231F1Au), hex(0x352F26u), hex(0x4A4234u), fbm(uv, 60, 3, 139));
+		vec3 weed = ramp(hex(0x2B3F18u), hex(0x476524u), hex(0x6E8C38u), noise(uv, 110, 140));
+		float green = smoothstep(0.48, 0.62, fbm(uv, 6, 3, 141)) * smoothstep(0.35, 0.60, fbm(uv, 50, 2, 142)) * (1.0 - smoothstep(0.35, 0.75, crack));
+		col = mix(mix(soil, weed, green), col * mix(0.45, 1.0, smoothstep(0.5, 1.0, crack)), smoothstep(0.15, 0.60, crack));
+		// Every slab has sunk and tilted a little.
+		float top = 0.82 + 0.10 * (plate.y - 0.5) + 0.16 * dot(plate.zw, rnd2(ivec2(plate.y * 9999.0, 1), 5) - 0.5);
+		top += broken * 0.08 * (bit.y - 0.5) - 0.05 * (1.0 - smoothstep(0.0, 0.14, plate.x)) - 0.05 * thin + 0.012 * (worn - 0.5);
+		h = mix(0.32 + 0.10 * fbm(uv, 30, 3, 143) + 0.10 * green, top, crack);
 	} else if (id == 9) { // gravel
 		vec4 a = cells(uv, 17, 150, 0.9), b = cells(uv, 34, 160, 0.9);
 		bool top = a.y > 0.35;
 		vec4 c = top ? a : b;
-		float round_ = smoothstep(0.0, 0.28, c.x);
+		float round_ = smoothstep(0.0, 0.28, c.x) * (top ? 1.0 : smoothstep(0.0, 0.10, a.x));
 		float lit = 0.5 + 0.6 * dot(c.zw, vec2(-0.6, -0.8));
 		col = ramp(hex(0x6B675Eu), hex(0x8D887Cu), hex(0xB4AFA0u), 0.2 + 0.55 * c.y + 0.3 * (lit - 0.5));
-		col = mix(hex(0x4B4336u), col, smoothstep(0.02, 0.09, c.x));
+		col = mix(hex(0x4B4336u), col, smoothstep(0.02, 0.09, c.x) * (0.5 + 0.5 * smoothstep(0.0, 0.5, round_)));
 		h = round_ * (top ? 0.9 : 0.55);
 	} else if (id == 12) { // brush marks for models: tone, drips, moss, cracks
 		vec4 c = cells(uv + 0.05 * vec2(noise(uv, 6, 200), noise(uv, 6, 201)), 9, 202, 1.0);
@@ -173,10 +192,13 @@ vec4 ground(int id, vec2 uv, out float rough) {
 		vec4 c = slab ? a : b;
 		float lean = dot(c.zw, rnd2(ivec2(c.y * 9999.0, 3), 5) - 0.5);
 		col = ramp(hex(0x6E6C66u), hex(0x908D84u), hex(0xB3AFA3u), 0.25 + 0.6 * c.y + 0.25 * lean);
-		col = mix(hex(0x45423Bu), col, smoothstep(0.01, 0.05, c.x));
-		float moss = smoothstep(0.50, 0.62, fbm(uv, 6, 4, 190));
-		col = mix(col, ramp(hex(0x44592Au), hex(0x64803Au), hex(0x88A04Bu), noise(uv, 50, 191)), moss * 0.85);
-		h = smoothstep(0.0, 0.08, c.x) * (slab ? 0.85 : 0.5) + 0.3 * lean;
+		float inside = min(c.x, slab ? 9.0 : a.x * 1.5) + 0.03 * (fbm(uv, 60, 2, 189) - 0.5);
+		col *= 0.90 + 0.20 * fbm(uv, 80, 2, 188);
+		// Moss grows on top, and thins out towards the gaps.
+		float moss = smoothstep(0.50, 0.58, fbm(uv, 6, 6, 190)) * smoothstep(0.02, 0.10, inside + 0.05 * noise(uv, 90, 192));
+		col = mix(col, ramp(hex(0x3F5427u), hex(0x5F7B36u), hex(0x82994Au), fbm(uv, 120, 2, 191)), moss * 0.85);
+		col = mix(hex(0x2E2B25u), col, smoothstep(0.01, 0.07, inside));
+		h = smoothstep(0.0, 0.09, inside) * ((slab ? 0.85 : 0.5) + 0.3 * lean + 0.04 * moss);
 	}
 	col *= 0.93 + 0.14 * soft; // soft clouds of light, like a wash of paint
 	return vec4(col, clamp(h, 0.0, 1.0));
@@ -312,7 +334,7 @@ Ink foliage(int id, vec2 p) {
 uint pack(vec4 c) { uvec4 v = uvec4(clamp(c, 0.0, 1.0) * 255.0 + 0.5); return v.r | v.g << 8 | v.b << 16 | v.a << 24; }
 
 void main() {
-	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, params.row);
 	if (any(greaterThanEqual(px, ivec2(params.size)))) return;
 	int out_index = px.y * params.size + px.x;
 	if (params.foliage == 1) {
@@ -330,9 +352,16 @@ void main() {
 	}
 	float texel = 1.0 / float(params.size), rough, skip;
 	vec2 uv = (vec2(px) + 0.5) * texel;
-	vec4 c = ground(params.id, uv, rough);
-	float right = ground(params.id, uv + vec2(texel, 0.0), skip).a, down = ground(params.id, uv + vec2(0.0, texel), skip).a;
-	vec3 n = normalize(vec3((c.a - right) * 26.0, (down - c.a) * -26.0, 1.0));
+	// Two by two samples for clean edges.
+	vec4 c = vec4(0.0); float rough_sum = 0.0;
+	for (int s = 0; s < 4; s++) {
+		c += 0.25 * ground(params.id, uv + (vec2(s & 1, s >> 1) - 0.5) * 0.5 * texel, rough);
+		rough_sum += 0.25 * rough;
+	}
+	rough = rough_sum;
+	float left = ground(params.id, uv - vec2(texel, 0.0), skip).a, right = ground(params.id, uv + vec2(texel, 0.0), skip).a;
+	float above = ground(params.id, uv - vec2(0.0, texel), skip).a, below = ground(params.id, uv + vec2(0.0, texel), skip).a;
+	vec3 n = normalize(vec3((left - right) * 0.5 * params.steep, (above - below) * 0.5 * params.steep, 1.0));
 	albedo[out_index] = pack(c);
 	normals[out_index] = pack(vec4(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5, n.z * 0.5 + 0.5, rough));
 }
