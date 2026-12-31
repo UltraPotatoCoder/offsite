@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://modules/art/foliage/foliage.gdshader" id="1_danjj"]
+[ext_resource type="Texture2D" path="res://modules/art/foliage/leaves.png" id="2_h8c70"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_danjj")
+shader_parameter/leaves = ExtResource("2_h8c70")
+shader_parameter/tint_a = Color(0.88, 0.92, 0.86, 1)
+shader_parameter/tint_b = Color(1.08, 1.04, 0.94, 1)
+shader_parameter/sway = 0.0
+shader_parameter/flutter = 0.025
+shader_parameter/snow = 0.0
+shader_parameter/through = Color(0.3, 0.36, 0.1, 1)
+shader_parameter/show_from = 0.0
+shader_parameter/show_until = 1000000.0

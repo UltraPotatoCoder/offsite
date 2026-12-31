@@ -5,3 +5,5 @@ Shared events, the item list, save files and the test menu list. Every other mod
 Part of: Shared base.
 
 `Events`, `Items`, `SaveGame` and `TestMenu` are available everywhere. Test scene: `tests/core_check.tscn`.
+
+`FlyCamera` is a camera to look around with in test scenes.

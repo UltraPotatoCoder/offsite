@@ -14,9 +14,11 @@ The step-by-step plan and progress are in the [game creation plan](https://claud
 - **F5** starts the game straight away, as the host.
 - **Two players on one PC:** in **Debug > Customize Run Instances**, turn on multiple instances and set 2. After that F5 opens two windows, and the second one joins the first by itself.
 - **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
-- **F6** plays the scene that is open, such as `modules/world/test/terrain_test.tscn`.
+- **F6** plays the scene that is open, such as `modules/world/test/world_test.tscn`.
 
 WASD moves, the mouse looks around, Space jumps, Esc opens the menu and F1 opens the test menu.
+
+To look around the map quickly, press **F** to fly: Space goes up, Ctrl down, and Shift is very fast. The test menu jumps to every biome and corner, and has a slider for the time of day.
 
 ## Modules
 
@@ -45,13 +47,23 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 
 - A module does not call another module. It emits a signal on `Events` in core, and others listen. The `core` module is there for everyone to use, and only `game` puts modules together.
 - Items, recipes, animals, guns and bikes are data files. To add an item, duplicate a file in `modules/core/items/data` and give it a new `id`.
-- To add a button to the F1 test menu, call `TestMenu.add_button(self, "My module", "What it does", my_function)`.
+- To add a button to the F1 test menu, call `TestMenu.add_button(self, "My module", "What it does", my_function)`. `TestMenu.add_slider` adds a slider.
 - Each step gets its own branch and pull request.
 - Only one person edits a scene file at a time.
 
 ## Checks
 
 `tests/run_all.sh` runs the automatic checks, including a real four-player session without windows. It needs `godot` on the path, or `GODOT=/path/to/godot`.
+
+`tests/map_check.tscn` needs a graphics card, so run it by itself after changing the map. It flies from edge to edge, visits every biome and corner, and fails if anything freezes, a river is blocked, or a place runs below 60 frames per second:
+
+```
+godot --path . --resolution 1920x1080 res://tests/map_check.tscn
+```
+
+## Make a Windows build
+
+In Godot, choose **Project > Export > Windows > Export Project**. It goes into `build/windows`, which is not stored in GitHub. Terrain3D prints one error about `get_version` while exporting from the command line. It does no harm.
 
 ## Add-ons
 

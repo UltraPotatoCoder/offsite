@@ -27,12 +27,12 @@ func _run() -> void:
 	var mine: CapsulePlayer = _player(multiplayer.get_unique_id())
 	var starts := {}
 	for player in _players():
-		starts[player.name] = player.position
+		starts[player.name] = Vector2(player.position.x, player.position.z)
 	await get_tree().create_timer(1.0).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if DisplayServer.get_name() == "headless":
 		# There is no mouse to capture without a window, so move the body directly.
-		mine.position.z -= 4.0
+		mine.position -= mine.basis.z * 4.0
 	else:
 		Input.action_press("move_forward")
 		await get_tree().create_timer(1.0).timeout
@@ -40,9 +40,19 @@ func _run() -> void:
 
 	var everyone_moved := func() -> bool:
 		return _players().all(func(player: CapsulePlayer) -> bool:
-			return starts[player.name].z - player.position.z > 2.0)
+			return Vector2(player.position.x, player.position.z).distance_to(starts[player.name]) > 2.0)
 	if not await _until(everyone_moved):
 		_finish("did not see every player move")
+		return
+
+	# The last player to join moves the time slider, and everyone must see it change.
+	if mine.slot == _expected - 1:
+		for entry in TestMenu.buttons:
+			if entry["label"] == "Time of day":
+				entry["action"].call(17.5)
+	var climate: Climate = find_child("Climate", true, false)
+	if not await _until(func() -> bool: return absf(climate.hour - 17.5) < 0.1):
+		_finish("sees %.1f o'clock instead of 17.5" % climate.hour)
 		return
 
 	if not _screenshot.is_empty():

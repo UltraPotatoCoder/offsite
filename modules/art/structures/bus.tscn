@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/bus_0.res" id="1_566tq"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/bus_1.res" id="2_utub1"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_plsmt"]
+size = Vector3(2.55, 2.65, 11)
+
+[node name="Bus" type="StaticBody3D" unique_id=820571919]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1380506382]
+visibility_range_end = 110.0
+mesh = ExtResource("1_566tq")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=613387032]
+visibility_range_begin = 110.0
+visibility_range_end = 900.0
+mesh = ExtResource("2_utub1")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=203988485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+shape = SubResource("BoxShape3D_plsmt")

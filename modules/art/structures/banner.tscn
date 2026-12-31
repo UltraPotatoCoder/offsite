@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/banner_0.res" id="1_sujok"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/banner_1.res" id="2_u8xtt"]
+
+[node name="Banner" type="StaticBody3D" unique_id=797049131]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=100361416]
+visibility_range_end = 200.0
+mesh = ExtResource("1_sujok")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=207722915]
+visibility_range_begin = 200.0
+visibility_range_end = 1500.0
+mesh = ExtResource("2_u8xtt")

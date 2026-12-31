@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/car_0.res" id="1_8ne7d"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/car_1.res" id="2_c2a6y"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mr62v"]
+size = Vector3(1.8, 0.8, 4.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hio1s"]
+size = Vector3(1.4, 0.6, 1.7)
+
+[node name="Car" type="StaticBody3D" unique_id=1579118565]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=769888362]
+visibility_range_end = 70.0
+mesh = ExtResource("1_8ne7d")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=481744430]
+visibility_range_begin = 70.0
+visibility_range_end = 420.0
+mesh = ExtResource("2_c2a6y")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=2045306740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+shape = SubResource("BoxShape3D_mr62v")
+
+[node name="Solid2" type="CollisionShape3D" parent="." unique_id=85479228]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0.35)
+shape = SubResource("BoxShape3D_hio1s")

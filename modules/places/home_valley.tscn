@@ -1,0 +1,230 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://modules/art/structures/fuel_station.tscn" id="1_s1bel"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/water_tower.tscn" id="2_oicib"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/barrel.tscn" id="3_3v8fp"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/car.tscn" id="4_ft3sw"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/van.tscn" id="5_6oijo"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/rock_wall.tscn" id="6_btefi"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/lamp_post.tscn" id="7_hr7bl"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/bus.tscn" id="8_pn8kc"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/flat_rocks.tscn" id="9_0xau2"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/viaduct_span.tscn" id="10_v3ccb"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/viaduct_pier.tscn" id="11_vdmfk"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/viaduct_broken.tscn" id="12_qiipu"]
+[ext_resource type="PackedScene" path="res://modules/art/structures/ferris_wheel.tscn" id="13_605x5"]
+
+[node name="HomeValley" type="Node3D" unique_id=1356954859]
+
+[node name="FuelStation1" type="StaticBody3D" parent="." unique_id=1192959144 instance=ExtResource("1_s1bel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74, 41.625, 598)
+
+[node name="WaterTower1" type="StaticBody3D" parent="." unique_id=1792646289 instance=ExtResource("2_oicib")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 118, 41.875, 574)
+
+[node name="Barrel1" type="StaticBody3D" parent="." unique_id=630020849 instance=ExtResource("3_3v8fp")]
+transform = Transform3D(0.46303576, 0, -0.8863396, 0, 1, 0, 0.8863396, 0, 0.46303576, 90.5, 41.625, 601)
+
+[node name="Barrel2" type="StaticBody3D" parent="." unique_id=1747320555 instance=ExtResource("3_3v8fp")]
+transform = Transform3D(-0.84315616, 0, 0.53766876, 0, 1, 0, -0.53766876, 0, -0.84315616, 91.3, 41.625, 602.2)
+
+[node name="Barrel3" type="StaticBody3D" parent="." unique_id=791307467 instance=ExtResource("3_3v8fp")]
+transform = Transform3D(-0.27980244, 0, 0.9600576, 0, 1, 0, -0.9600576, 0, -0.27980244, 60.6, 41.625, 595.2)
+
+[node name="Barrel4" type="StaticBody3D" parent="." unique_id=623684950 instance=ExtResource("3_3v8fp")]
+transform = Transform3D(0.99160326, 0, 0.12931721, 0, 1, 0, -0.12931721, 0, 0.99160326, 89.9, 41.625, 603.1)
+
+[node name="Car1" type="StaticBody3D" parent="." unique_id=1579118565 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(-0.46947157, 0, 0.88294756, 0, 1, 0, -0.88294756, 0, -0.46947157, 98, 41.625, 606)
+
+[node name="Van1" type="StaticBody3D" parent="." unique_id=364881160 instance=ExtResource("5_6oijo")]
+transform = Transform3D(0.43835777, 0.0078122616, 0.89876664, -0.00342467, 0.9999695, -0.0070216144, -0.89879405, 0, 0.43837115, 104, 41.609375, 598)
+
+[node name="Car2" type="StaticBody3D" parent="." unique_id=1728666003 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(-0.9060942, 0.015615471, -0.42278782, 0.02735119, 0.9993902, -0.021705464, 0.42219102, -0.031230941, -0.9059688, 48, 41.90625, 612)
+
+[node name="RockWall1" type="StaticBody3D" parent="." unique_id=1482313468 instance=ExtResource("6_btefi")]
+transform = Transform3D(-0.9271839, 0, 0.3746065, 0, 1, 0, -0.3746065, 0, -0.9271839, 140, 43.546875, 578)
+
+[node name="RockWall2" type="StaticBody3D" parent="." unique_id=273884039 instance=ExtResource("6_btefi")]
+transform = Transform3D(-0.9420248, 0, 0.6596129, 0, 1.15, 0, -0.6596129, 0, -0.9420248, 163, 52.296875, 566)
+
+[node name="LampPost1" type="StaticBody3D" parent="." unique_id=207350572 instance=ExtResource("7_hr7bl")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 52, 42, 621)
+
+[node name="LampPost2" type="StaticBody3D" parent="." unique_id=708223857 instance=ExtResource("7_hr7bl")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 98, 41.4375, 618)
+
+[node name="Bus1" type="StaticBody3D" parent="." unique_id=820571919 instance=ExtResource("8_pn8kc")]
+transform = Transform3D(-0.12186557, -0.0078122616, 0.99251586, -0.00095207477, 0.9999695, 0.00775403, -0.99254614, 0, -0.12186929, -60, 41.9375, 646)
+
+[node name="Car3" type="StaticBody3D" parent="." unique_id=122482805 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(0.4997042, -0.023428207, 0.8658792, 0.025240386, 0.9996035, 0.0124800205, -0.8658283, 0.015618806, 0.50009745, -112, 41.15625, 655)
+
+[node name="Car4" type="StaticBody3D" parent="." unique_id=625961255 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(0.06975438, 0.0078122616, 0.9975336, -0.00054495607, 0.9999695, -0.0077932314, -0.9975641, 0, 0.06975651, 150, 40.953125, 632)
+
+[node name="Van2" type="StaticBody3D" parent="." unique_id=63405294 instance=ExtResource("5_6oijo")]
+transform = Transform3D(-0.2588111, 0.0078122616, -0.96589637, 0.0020219616, 0.9999695, 0.0075460654, 0.9659259, 0, -0.25881898, 214, 40.484375, 641)
+
+[node name="Car5" type="StaticBody3D" parent="." unique_id=1769692194 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(-0.1736482, 0, 0.9848077, -0.0076935757, 0.9999695, -0.0013565851, -0.9847777, -0.0078122616, -0.17364289, 300, 39.640625, 640)
+
+[node name="Bus2" type="StaticBody3D" parent="." unique_id=1132126977 instance=ExtResource("8_pn8kc")]
+transform = Transform3D(0.10451566, -0.015623094, 0.9944005, 0.0016330573, 0.9998779, 0.015537509, -0.9945219, 0, 0.10452842, -330, 35.8125, 700)
+
+[node name="FlatRocks1" type="StaticBody3D" parent="." unique_id=2094375214 instance=ExtResource("9_0xau2")]
+transform = Transform3D(1.2303897, -0.19710672, 0.835039, 0.21531922, 1.4840975, 0.03305117, -0.83052933, 0.09275609, 1.2456394, -110, 60.925, 476)
+
+[node name="FlatRocks2" type="StaticBody3D" parent="." unique_id=1895447028 instance=ExtResource("9_0xau2")]
+transform = Transform3D(-1.1845819, -0.101958625, 0.16238904, -0.08001887, 1.1864277, 0.16120316, -0.17424905, 0.14830346, -1.1779828, -102, 61.003124, 499)
+
+[node name="FlatRocks3" type="StaticBody3D" parent="." unique_id=1151150011 instance=ExtResource("9_0xau2")]
+transform = Transform3D(0.83598095, -0.026507547, -1.4800113, -0.079320416, 1.6964831, -0.07518859, 1.478122, 0.10603019, 0.8330148, -114, 60.471874, 489)
+
+[node name="FlatRocks4" type="StaticBody3D" parent="." unique_id=1347141801 instance=ExtResource("9_0xau2")]
+transform = Transform3D(-0.59497565, 0.034307014, -0.9245686, 0.06904903, 1.0978245, -0.0036983804, 0.9226247, -0.060037274, -0.59595245, -92, 60.675, 464)
+
+[node name="FlatRocks5" type="StaticBody3D" parent="." unique_id=1612194130 instance=ExtResource("9_0xau2")]
+transform = Transform3D(0.20003049, -0.070105284, -0.9772783, 0.044651262, 0.99705285, -0.06238454, 0.9787717, -0.031157903, 0.2025713, -80, 61.378124, 502)
+
+[node name="FlatRocks6" type="StaticBody3D" parent="." unique_id=1654970473 instance=ExtResource("9_0xau2")]
+transform = Transform3D(-1.0541978, -0.025724009, -0.31305793, -0.044144984, 1.0975575, 0.0584683, 0.31099552, 0.068597354, -1.0528895, 38, 43.159374, 588)
+
+[node name="FlatRocks7" type="StaticBody3D" parent="." unique_id=1943532269 instance=ExtResource("9_0xau2")]
+transform = Transform3D(-0.42712954, -0.12101754, 1.1148611, -0.11311103, 1.1915573, 0.08600737, -1.1156911, -0.07447233, -0.4355314, 112, 41.596874, 612)
+
+[node name="FlatRocks8" type="StaticBody3D" parent="." unique_id=484177291 instance=ExtResource("9_0xau2")]
+transform = Transform3D(-0.45662838, -0.05854731, 1.4276073, -0.028997306, 1.4988112, 0.05219248, -1.4285132, -0.011709462, -0.45739836, -376, 32.815624, 470)
+
+[node name="FlatRocks9" type="StaticBody3D" parent="." unique_id=888627218 instance=ExtResource("9_0xau2")]
+transform = Transform3D(0.88196695, -0.03044553, -0.9545718, 0.050474927, 1.2990093, 0.005204628, 0.9537225, -0.04059404, 0.8824769, -386, 32.628124, 540)
+
+[node name="FlatRocks10" type="StaticBody3D" parent="." unique_id=1998464642 instance=ExtResource("9_0xau2")]
+transform = Transform3D(0.021705573, -0.037477132, -1.1992182, -0.018066509, 1.1992682, -0.03780569, 1.1996677, 0.018738566, 0.021128083, -300, 39.128124, 505)
+
+[node name="FlatRocks11" type="StaticBody3D" parent="." unique_id=1696343438 instance=ExtResource("9_0xau2")]
+transform = Transform3D(0.047999997, 0.39933836, -1.340979, -0.4403948, 1.2778828, 0.36478472, 1.328062, 0.4093218, 0.16943212, 20, 47.284374, 520)
+
+[node name="RockWall3" type="StaticBody3D" parent="." unique_id=1762892217 instance=ExtResource("6_btefi")]
+transform = Transform3D(-0.15628336, 0, 0.8863269, 0, 0.9, 0, -0.8863269, 0, -0.15628336, -352, 31.078125, 420)
+
+[node name="ViaductSpan1" type="StaticBody3D" parent="." unique_id=682480025 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.979201, -0.12729615, -0.15799052, 0.12891524, 0.9916556, 0, 0.15667218, -0.020367384, 0.98744065, -779.5981, 43.84, 430.9443)
+
+[node name="ViaductPier1" type="StaticBody3D" parent="." unique_id=1464438388 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -779.5981, 43.84, 430.9443)
+
+[node name="ViaductSpan2" type="StaticBody3D" parent="." unique_id=996138927 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.979201, -0.12729615, -0.15799052, 0.12891524, 0.9916556, 0, 0.15667218, -0.020367384, 0.98744065, -811.1962, 39.68, 425.8886)
+
+[node name="ViaductPier2" type="StaticBody3D" parent="." unique_id=165324665 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -811.1962, 39.68, 425.8886)
+
+[node name="ViaductSpan3" type="StaticBody3D" parent="." unique_id=2108518710 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.979201, -0.12729615, -0.15799052, 0.12891524, 0.9916556, 0, 0.15667218, -0.020367384, 0.98744065, -842.7943, 35.52, 420.83292)
+
+[node name="ViaductPier3" type="StaticBody3D" parent="." unique_id=60686797 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -842.7943, 35.52, 420.83292)
+
+[node name="ViaductSpan4" type="StaticBody3D" parent="." unique_id=1812019707 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.979201, -0.12729615, -0.15799052, 0.12891524, 0.9916556, 0, 0.15667218, -0.020367384, 0.98744065, -874.3924, 31.36, 415.77722)
+
+[node name="ViaductSpan5" type="StaticBody3D" parent="." unique_id=1058047124 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -748, 48, 436)
+
+[node name="ViaductPier4" type="StaticBody3D" parent="." unique_id=1114807897 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -748, 48, 436)
+
+[node name="ViaductSpan6" type="StaticBody3D" parent="." unique_id=382481792 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -716.4019, 48, 441.0557)
+
+[node name="ViaductPier5" type="StaticBody3D" parent="." unique_id=292923898 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -716.4019, 48, 441.0557)
+
+[node name="ViaductSpan7" type="StaticBody3D" parent="." unique_id=1451806769 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -684.8038, 48, 446.1114)
+
+[node name="ViaductPier6" type="StaticBody3D" parent="." unique_id=433509874 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -684.8038, 48, 446.1114)
+
+[node name="ViaductSpan8" type="StaticBody3D" parent="." unique_id=1502136660 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -653.2057, 48, 451.16708)
+
+[node name="ViaductPier7" type="StaticBody3D" parent="." unique_id=1988781045 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -653.2057, 48, 451.16708)
+
+[node name="ViaductSpan9" type="StaticBody3D" parent="." unique_id=229071230 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -621.6076, 48, 456.22278)
+
+[node name="ViaductPier8" type="StaticBody3D" parent="." unique_id=1158643471 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -621.6076, 48, 456.22278)
+
+[node name="ViaductSpan10" type="StaticBody3D" parent="." unique_id=701714315 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -590.0095, 48, 461.27847)
+
+[node name="ViaductPier9" type="StaticBody3D" parent="." unique_id=1926784020 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -590.0095, 48, 461.27847)
+
+[node name="ViaductSpan11" type="StaticBody3D" parent="." unique_id=1093736733 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -558.4114, 48, 466.33417)
+
+[node name="ViaductPier10" type="StaticBody3D" parent="." unique_id=201845685 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -558.4114, 48, 466.33417)
+
+[node name="ViaductSpan12" type="StaticBody3D" parent="." unique_id=766766191 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -526.8133, 48, 471.3899)
+
+[node name="ViaductPier11" type="StaticBody3D" parent="." unique_id=445531837 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -526.8133, 48, 471.3899)
+
+[node name="ViaductSpan13" type="StaticBody3D" parent="." unique_id=1498052382 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -495.21518, 48, 476.44556)
+
+[node name="ViaductPier12" type="StaticBody3D" parent="." unique_id=1915143479 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -495.21518, 48, 476.44556)
+
+[node name="ViaductBroken1" type="StaticBody3D" parent="." unique_id=715944788 instance=ExtResource("12_qiipu")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -463.61707, 48, 481.50128)
+
+[node name="ViaductPier13" type="StaticBody3D" parent="." unique_id=1405818500 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -463.61707, 48, 481.50128)
+
+[node name="ViaductPier14" type="StaticBody3D" parent="." unique_id=1519939144 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -432.01898, 48, 486.55698)
+
+[node name="ViaductBroken2" type="StaticBody3D" parent="." unique_id=1494453536 instance=ExtResource("12_qiipu")]
+transform = Transform3D(-0.98744065, 0, 0.15799056, 0, 1, 0, -0.15799056, 0, -0.98744065, -368.82275, 48, 496.66837)
+
+[node name="ViaductSpan14" type="StaticBody3D" parent="." unique_id=212997094 instance=ExtResource("10_v3ccb")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -368.82275, 48, 496.66837)
+
+[node name="ViaductPier15" type="StaticBody3D" parent="." unique_id=1361876508 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -368.82275, 48, 496.66837)
+
+[node name="ViaductPier16" type="StaticBody3D" parent="." unique_id=1958181939 instance=ExtResource("11_vdmfk")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -337.22467, 48, 501.72406)
+
+[node name="ViaductBroken3" type="StaticBody3D" parent="." unique_id=807472827 instance=ExtResource("12_qiipu")]
+transform = Transform3D(0.98744065, 0, -0.15799052, 0, 1, 0, 0.15799052, 0, 0.98744065, -337.22467, 48, 501.72406)
+
+[node name="ViaductBroken4" type="StaticBody3D" parent="." unique_id=718362039 instance=ExtResource("12_qiipu")]
+transform = Transform3D(0.95183116, 0.30256417, 0.04972295, -0.29552022, 0.94846636, -0.114365436, -0.081763424, 0.09416245, 0.99219364, -435.96875, 37.734375, 485.925)
+
+[node name="Bus3" type="StaticBody3D" parent="." unique_id=323676789 instance=ExtResource("8_pn8kc")]
+transform = Transform3D(0.26034066, 0, 0.9655168, 0, 1, 0, -0.9655168, 0, 0.26034066, -508.2336, 48, 476.79315)
+
+[node name="Bus4" type="StaticBody3D" parent="." unique_id=1814868536 instance=ExtResource("8_pn8kc")]
+transform = Transform3D(0.14073318, 0, 0.9900476, 0, 1, 0, -0.9900476, 0, 0.14073318, -473.5389, 48, 482.7494)
+
+[node name="Car6" type="StaticBody3D" parent="." unique_id=1422252911 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(0.48618713, 0, 0.87385476, 0, 1, 0, -0.87385476, 0, 0.48618713, -551.7758, 48, 465.37042)
+
+[node name="Car7" type="StaticBody3D" parent="." unique_id=1398967212 instance=ExtResource("4_ft3sw")]
+transform = Transform3D(-0.01587698, 0, 0.99987394, 0, 1, 0, -0.99987394, 0, -0.01587698, -359.58032, 48, 499.66623)
+
+[node name="Van3" type="StaticBody3D" parent="." unique_id=2121238107 instance=ExtResource("5_6oijo")]
+transform = Transform3D(0.22648609, 0, 0.9740144, 0, 1, 0, -0.9740144, 0, 0.22648609, -618.8585, 48, 459.29572)
+
+[node name="FerrisWheel1" type="StaticBody3D" parent="." unique_id=1139408788 instance=ExtResource("13_605x5")]
+transform = Transform3D(-0.034899462, 0, 0.99939084, 0, 1, 0, -0.99939084, 0, -0.034899462, -545, 32.865623, 522)

@@ -2,6 +2,7 @@ extends CanvasLayer
 ## The host and join screen, and the small panel shown while playing.
 
 const ADDRESS_HINT := "Your friend joins with: %s"
+const LOADING := "Loading the map..."
 
 var _player_ids: Array[int] = []
 
@@ -20,7 +21,7 @@ var _player_ids: Array[int] = []
 
 func _ready() -> void:
 	_port.value = Net.DEFAULT_PORT
-	_host_button.pressed.connect(func() -> void: Events.host_requested.emit(int(_port.value)))
+	_host_button.pressed.connect(_host)
 	_join_button.pressed.connect(_join)
 	_address.text_submitted.connect(func(_text: String) -> void: _join())
 	%ResumeButton.pressed.connect(_set_paused.bind(false))
@@ -32,8 +33,8 @@ func _ready() -> void:
 	Events.session_ended.connect(_on_session_ended)
 	Events.player_joined.connect(_on_player_joined)
 	Events.player_left.connect(_on_player_left)
-	$Playing/Controls.text += ", F1 test menu" if OS.is_debug_build() else ""
-	_show_start("")
+	$Playing/Controls.text += ", F fly, F1 test menu" if OS.is_debug_build() else ""
+	_show_start(LOADING if OS.has_feature("editor") else "")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -48,12 +49,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _host() -> void:
+	await _show_loading()
+	Events.host_requested.emit(int(_port.value))
+
+
 func _join() -> void:
 	var address := _address.text.strip_edges()
 	if address.is_empty():
 		_status.text = "Type the host's address first."
 		return
+	await _show_loading()
 	Events.join_requested.emit(address, int(_port.value))
+
+
+## Waits until the text is on the screen, because loading the map stops the picture.
+func _show_loading() -> void:
+	_status.text = LOADING
+	_host_button.disabled = true
+	_join_button.disabled = true
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _on_session_starting() -> void:

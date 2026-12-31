@@ -1,0 +1,338 @@
+#version 450
+// Paints every ground texture and the leaf atlas. build_textures.gd runs it.
+// All patterns repeat at the edges, so ground textures tile without a seam.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0, std430) writeonly buffer Albedo { uint albedo[]; };
+layout(set = 0, binding = 1, std430) writeonly buffer Normal { uint normals[]; };
+layout(push_constant, std430) uniform Params { int size; int id; int foliage; int row; } params;
+
+uint hash(uvec3 v) {
+	uint h = v.x * 0x9E3779B1u ^ v.y * 0x85EBCA77u ^ v.z * 0xC2B2AE3Du;
+	h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+	return h;
+}
+float rnd(ivec2 c, int salt) { return float(hash(uvec3(c, salt)) >> 8) / 16777216.0; }
+vec2 rnd2(ivec2 c, int salt) { return vec2(rnd(c, salt), rnd(c, salt + 1)); }
+ivec2 wrap(ivec2 c, int n) { return ivec2((c.x % n + n) % n, (c.y % n + n) % n); }
+
+// Smooth noise 0 to 1 that repeats every n cells.
+float noise(vec2 uv, int n, int salt) {
+	vec2 p = uv * float(n);
+	ivec2 i = ivec2(floor(p));
+	vec2 f = p - vec2(i);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(rnd(wrap(i, n), salt), rnd(wrap(i + ivec2(1, 0), n), salt), f.x),
+			mix(rnd(wrap(i + ivec2(0, 1), n), salt), rnd(wrap(i + ivec2(1, 1), n), salt), f.x), f.y);
+}
+float fbm(vec2 uv, int n, int octaves, int salt) {
+	float sum = 0.0, amount = 0.5, total = 0.0;
+	for (int i = 0; i < octaves; i++) {
+		sum += amount * noise(uv, n, salt + i * 13);
+		total += amount; amount *= 0.5; n *= 2;
+	}
+	return sum / total;
+}
+// Cells: x distance to the edge, y random value of the cell, zw offset from its centre.
+vec4 cells(vec2 uv, int n, int salt, float loose) {
+	vec2 p = uv * float(n);
+	ivec2 i = ivec2(floor(p));
+	vec2 f = p - vec2(i);
+	float near = 9.0; vec2 best = vec2(0.0); ivec2 which = ivec2(0);
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		ivec2 c = ivec2(x, y);
+		vec2 to = vec2(c) + 0.5 + loose * (rnd2(wrap(i + c, n), salt) - 0.5) - f;
+		float d = dot(to, to);
+		if (d < near) { near = d; best = to; which = c; }
+	}
+	float edge = 9.0;
+	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+		ivec2 c = which + ivec2(x, y);
+		vec2 to = vec2(c) + 0.5 + loose * (rnd2(wrap(i + c, n), salt) - 0.5) - f;
+		if (dot(to - best, to - best) > 0.0001) edge = min(edge, dot(0.5 * (best + to), normalize(to - best)));
+	}
+	return vec4(edge, rnd(wrap(i + which, n), salt + 7), -best);
+}
+// Overlapping brush strokes. x how high the top stroke lies, y its random tone, z along it.
+vec3 strokes(vec2 uv, int n, float len, float wide, float turn, float base_angle, int salt) {
+	vec2 p = uv * float(n);
+	ivec2 i = ivec2(floor(p));
+	vec3 top = vec3(0.0);
+	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) for (int k = 0; k < 2; k++) {
+		ivec2 c = wrap(i + ivec2(x, y), n);
+		int s = salt + k * 31;
+		vec2 at = p - (vec2(i + ivec2(x, y)) + rnd2(c, s));
+		float a = base_angle + (rnd(c, s + 2) - 0.5) * turn;
+		vec2 q = vec2(cos(a) * at.x + sin(a) * at.y, -sin(a) * at.x + cos(a) * at.y);
+		float l = len * (0.6 + 0.8 * rnd(c, s + 3));
+		float t = q.y / l + 0.5;
+		if (t < 0.0 || t > 1.0) continue;
+		q.x += 0.25 * l * (rnd(c, s + 4) - 0.5) * t * t;
+		float w = wide * (1.0 - t) * smoothstep(0.0, 0.12, t) + 0.01;
+		float side = abs(q.x) / w;
+		if (side > 1.0) continue;
+		float h = 0.15 + 0.6 * rnd(c, s + 5) + 0.25 * t - 0.12 * side * side;
+		if (h > top.x) top = vec3(h, rnd(c, s + 6), t);
+	}
+	return top;
+}
+
+vec3 ramp(vec3 a, vec3 b, vec3 c, float t) { t = clamp(t, 0.0, 1.0); return t < 0.5 ? mix(a, b, t * 2.0) : mix(b, c, t * 2.0 - 1.0); }
+vec3 hex(uint v) { return vec3(float(v >> 16 & 255u), float(v >> 8 & 255u), float(v & 255u)) / 255.0; }
+
+// Colour and height of one ground texture. "rough" is set too.
+vec4 ground(int id, vec2 uv, out float rough) {
+	vec3 col; float h;
+	rough = 0.92;
+	float soft = fbm(uv, 4, 4, 900 + id);
+	if (id == 0 || id == 10) { // grass, dry grass
+		vec3 s = strokes(uv, 22, 1.9, 0.20, 5.2, 0.6, 10 + id);
+		vec3 s2 = strokes(uv, 34, 1.6, 0.16, 6.2, 0.2, 60 + id);
+		if (s2.x * 0.85 > s.x) s = vec3(s2.x * 0.85, s2.y, s2.z);
+		float tone = 0.45 * s.z + 0.35 * s.y + 0.45 * (soft - 0.3);
+		col = id == 0 ? ramp(hex(0x456524u), hex(0x648A32u), hex(0x94B04Du), tone)
+				: ramp(hex(0x7A6433u), hex(0xA8914Eu), hex(0xCDB873u), tone);
+		col *= 0.76 + 0.30 * smoothstep(0.05, 0.55, s.x);
+		h = s.x * 0.8 + 0.2 * soft;
+	} else if (id == 1) { // forest floor
+		vec3 s = strokes(uv, 30, 1.4, 0.07, 6.28, 0.0, 21);
+		float moss = smoothstep(0.52, 0.62, fbm(uv, 5, 4, 30));
+		col = ramp(hex(0x3B2F20u), hex(0x5C4A30u), hex(0x80683Fu), 0.5 * s.y + 0.5 * soft);
+		col = mix(col, ramp(hex(0x34481Fu), hex(0x4C6529u), hex(0x6B8138u), 0.4 * s.y + 0.6 * soft), moss * 0.85);
+		col *= 0.72 + 0.4 * s.x;
+		h = 0.3 * s.x + 0.4 * soft + 0.3 * moss;
+	} else if (id == 2 || id == 6) { // dirt, mud
+		vec4 c = cells(uv, 14, 40 + id, 0.95);
+		float stone = step(0.80, c.y) * smoothstep(0.10, 0.22, c.x);
+		float clod = fbm(uv, 9, 4, 50 + id);
+		float t = floor((0.6 * soft + 0.4 * clod) * 7.0) / 7.0 * 0.6 + 0.4 * soft;
+		col = id == 2 ? ramp(hex(0x665540u), hex(0x857152u), hex(0xA6916Cu), t) : ramp(hex(0x3C3225u), hex(0x54462Fu), hex(0x6E5D40u), t);
+		col = mix(col, ramp(hex(0x7B7464u), hex(0x979080u), hex(0xB2AC9Bu), c.y * 5.0 - 4.0 + 0.3 * soft), stone * (id == 2 ? 0.9 : 0.4));
+		h = 0.35 * soft + 0.3 * clod + 0.35 * stone;
+		if (id == 6) rough = mix(0.25, 0.85, smoothstep(0.38, 0.55, h));
+	} else if (id == 3 || id == 5) { // rock, red rock
+		vec2 q = uv + 0.03 * vec2(noise(uv, 6, 70), noise(uv, 6, 71));
+		vec4 big = cells(q, 5, 72 + id, 0.9);
+		vec4 small = cells(q, 13, 82 + id, 0.9);
+		// Every facet leans its own way, which gives flat faces with hard edges.
+		float lean = dot(big.zw, rnd2(ivec2(big.y * 9999.0, 1), 5) - 0.5) * 1.3 + dot(small.zw, rnd2(ivec2(small.y * 9999.0, 2), 5) - 0.5) * 0.5;
+		h = 0.5 + 0.35 * lean + 0.22 * (big.y - 0.5) + 0.10 * (small.y - 0.5);
+		float crack = smoothstep(0.0, 0.035, big.x);
+		float light = 0.25 + 0.5 * big.y + 0.22 * small.y + 0.35 * (soft - 0.5);
+		col = id == 3 ? ramp(hex(0x5E625Fu), hex(0x81847Fu), hex(0xA7A89Fu), light) : ramp(hex(0x91492Bu), hex(0xB66A40u), hex(0xD79362u), light);
+		float hidden = 0.35 + 0.65 * smoothstep(0.35, 0.65, noise(uv, 6, 75)); // cracks come and go
+		col *= mix(1.0 - 0.30 * hidden, 1.0, crack) * mix(1.0 - 0.08 * hidden, 1.0, smoothstep(0.0, 0.05, small.x));
+		col *= 1.0 + 0.5 * lean;
+		if (id == 3) col = mix(col, hex(0x66743Eu), 0.55 * smoothstep(0.60, 0.72, fbm(uv, 7, 4, 93)));
+		h = h * 0.8 + 0.2 * crack;
+		rough = 0.86;
+	} else if (id == 4) { // sand
+		float bend = 0.10 * fbm(uv, 3, 3, 100);
+		float wave = sin((uv.y + bend) * 6.2831853 * 9.0 + 2.0 * sin(uv.x * 6.2831853));
+		float ripple = 0.5 + 0.5 * wave;
+		col = ramp(hex(0xC79F64u), hex(0xDDBA7Fu), hex(0xEFD5A0u), 0.35 * ripple + 0.65 * soft);
+		col *= 0.96 + 0.06 * rnd(ivec2(uv * float(params.size)), 3);
+		h = 0.45 * ripple + 0.4 * soft;
+	} else if (id == 7) { // snow
+		float drift = fbm(uv + 0.05 * vec2(noise(uv, 3, 110)), 3, 3, 111);
+		col = ramp(hex(0xC9D9E8u), hex(0xE6EEF5u), hex(0xFBFCFDu), 0.2 + 0.9 * drift);
+		h = 0.7 * drift + 0.15 * soft;
+		rough = 0.75;
+	} else if (id == 8) { // old asphalt
+		vec2 q = uv + 0.035 * vec2(fbm(uv, 7, 3, 120), fbm(uv, 7, 3, 121));
+		vec4 plate = cells(q, 4, 122, 0.95);
+		vec4 bit = cells(q, 11, 130, 0.95);
+		float broken = smoothstep(0.50, 0.62, fbm(uv, 4, 3, 135));
+		float crack = min(smoothstep(0.008, 0.035, plate.x), mix(1.0, smoothstep(0.01, 0.05, bit.x), broken));
+		float grain = rnd(ivec2(uv * float(params.size) / 2.0), 9);
+		col = ramp(hex(0x57585Au), hex(0x6B6C6Bu), hex(0x83827Du), 0.35 * plate.y + 0.2 * bit.y * broken + 0.6 * soft - 0.05);
+		col *= 0.95 + 0.10 * grain;
+		vec3 weed = ramp(hex(0x3A5520u), hex(0x5C7E2Fu), hex(0x86A042u), noise(uv, 60, 140));
+		float green = smoothstep(0.45, 0.65, fbm(uv, 6, 3, 141));
+		col = mix(mix(hex(0x33302Bu), weed, green), col, crack);
+		h = 0.35 + 0.45 * crack + 0.1 * plate.y;
+	} else if (id == 9) { // gravel
+		vec4 a = cells(uv, 17, 150, 0.9), b = cells(uv, 34, 160, 0.9);
+		bool top = a.y > 0.35;
+		vec4 c = top ? a : b;
+		float round_ = smoothstep(0.0, 0.28, c.x);
+		float lit = 0.5 + 0.6 * dot(c.zw, vec2(-0.6, -0.8));
+		col = ramp(hex(0x6B675Eu), hex(0x8D887Cu), hex(0xB4AFA0u), 0.2 + 0.55 * c.y + 0.3 * (lit - 0.5));
+		col = mix(hex(0x4B4336u), col, smoothstep(0.02, 0.09, c.x));
+		h = round_ * (top ? 0.9 : 0.55);
+	} else if (id == 12) { // brush marks for models: tone, drips, moss, cracks
+		vec4 c = cells(uv + 0.05 * vec2(noise(uv, 6, 200), noise(uv, 6, 201)), 9, 202, 1.0);
+		float tone = 0.55 * floor(fbm(uv, 5, 4, 210) * 8.0) / 8.0 + 0.25 * c.y + 0.2 * soft;
+		float drips = fbm(vec2(uv.x, uv.y * 0.125), 32, 3, 220) * (0.6 + 0.4 * noise(uv, 5, 221));
+		vec4 big = cells(uv + 0.05 * vec2(fbm(uv, 8, 3, 230), fbm(uv, 8, 3, 231)), 3, 232, 1.0);
+		return vec4(tone, drips, fbm(uv, 7, 5, 240), smoothstep(0.004, 0.03, big.x));
+	} else { // rubble
+		vec2 q = uv + 0.02 * vec2(noise(uv, 9, 170));
+		vec4 a = cells(q, 7, 171, 1.0), b = cells(q, 19, 180, 1.0);
+		bool slab = a.y > 0.45;
+		vec4 c = slab ? a : b;
+		float lean = dot(c.zw, rnd2(ivec2(c.y * 9999.0, 3), 5) - 0.5);
+		col = ramp(hex(0x6E6C66u), hex(0x908D84u), hex(0xB3AFA3u), 0.25 + 0.6 * c.y + 0.25 * lean);
+		col = mix(hex(0x45423Bu), col, smoothstep(0.01, 0.05, c.x));
+		float moss = smoothstep(0.50, 0.62, fbm(uv, 6, 4, 190));
+		col = mix(col, ramp(hex(0x44592Au), hex(0x64803Au), hex(0x88A04Bu), noise(uv, 50, 191)), moss * 0.85);
+		h = smoothstep(0.0, 0.08, c.x) * (slab ? 0.85 : 0.5) + 0.3 * lean;
+	}
+	col *= 0.93 + 0.14 * soft; // soft clouds of light, like a wash of paint
+	return vec4(col, clamp(h, 0.0, 1.0));
+}
+
+// ---------------------------------------------------------------- leaves
+
+struct Ink { vec3 col; float alpha; float high; };
+
+// Adds one leaf from a to b. "fat" is its half width against its length.
+void leaf(inout Ink ink, vec2 p, vec2 a, vec2 b, float fat, vec3 col, float high, float notch) {
+	vec2 ab = b - a; float l = length(ab); vec2 d = ab / l;
+	vec2 q = vec2(dot(p - a, d) / l, dot(p - a, vec2(-d.y, d.x)) / l);
+	if (q.x < 0.0 || q.x > 1.0) return;
+	float w = fat * pow(sin(3.14159 * pow(q.x, 0.75)), 0.8) + notch * 0.03 * sin(q.x * 40.0);
+	if (abs(q.y) > w || high < ink.high) return;
+	float fold = q.y > 0.0 ? 1.0 : 0.84; // the two halves catch the light differently
+	float vein = 1.0 + 0.14 * smoothstep(0.03, 0.0, abs(q.y)) ;
+	ink.col = col * fold * vein * (0.80 + 0.32 * q.x);
+	ink.alpha = 1.0;
+	ink.high = high;
+}
+void stem(inout Ink ink, vec2 p, vec2 a, vec2 b, float wide, vec3 col, float high) {
+	vec2 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+	if (length(p - a - ab * t) > wide * (1.0 - 0.6 * t) || high < ink.high) return;
+	ink.col = col * (0.85 + 0.3 * t); ink.alpha = 1.0; ink.high = high;
+}
+vec2 dir(float a) { return vec2(cos(a), sin(a)); }
+
+// p runs from -1 to 1, with y up.
+Ink foliage(int id, vec2 p) {
+	Ink ink = Ink(vec3(0.0), 0.0, -1.0);
+	const float PI = 3.14159265;
+	if (id == 0 || id == 1 || id == 8) { // oak, birch and ivy clusters
+		int count = id == 1 ? 90 : 64;
+		for (int i = 0; i < count; i++) {
+			ivec2 c = ivec2(i, id);
+			float r = sqrt(rnd(c, 1)) * 0.74, a = rnd(c, 2) * 2.0 * PI;
+			vec2 at = r * dir(a);
+			float out_ = a + (rnd(c, 3) - 0.5) * 1.8;
+			float l = (id == 0 ? 0.36 : (id == 1 ? 0.24 : 0.30)) * (0.75 + 0.5 * rnd(c, 4));
+			float tone = 0.65 * rnd(c, 5) + 0.35 * (at.y * 0.5 + 0.5);
+			vec3 col = id == 0 ? ramp(hex(0x3B5E22u), hex(0x5E8A2Fu), hex(0x93B94Bu), tone)
+					: id == 1 ? ramp(hex(0x5D7F2Bu), hex(0x86A83Bu), hex(0xBCCB5Eu), tone)
+					: ramp(hex(0x2F5423u), hex(0x4B7A2Du), hex(0x7BA443u), tone);
+			leaf(ink, p, at - dir(out_) * l * 0.4, at + dir(out_) * l * 0.6, id == 8 ? 0.38 : 0.30, col, rnd(c, 6), id == 0 ? 0.6 : 0.0);
+		}
+	} else if (id == 2) { // pine branch, pointing right
+		stem(ink, p, vec2(-1.0, 0.0), vec2(0.92, 0.0), 0.035, hex(0x5A4230u), 0.2);
+		for (int i = 0; i < 150; i++) {
+			ivec2 c = ivec2(i, 2);
+			float t = pow(float(i) / 150.0, 0.95);
+			float side = (i & 1) == 0 ? 1.0 : -1.0;
+			vec2 at = vec2(mix(-0.95, 0.88, t), 0.0);
+			float reach = mix(0.80, 0.16, t) * (0.75 + 0.35 * rnd(c, 1));
+			vec2 to = at + reach * dir(side * (0.95 + 0.35 * rnd(c, 2)));
+			vec3 col = ramp(hex(0x21432Cu), hex(0x37633Au), hex(0x5F8C4Cu), 0.8 * rnd(c, 3) + 0.2 * t);
+			leaf(ink, p, at, to, 0.075, col, rnd(c, 4), 0.0);
+		}
+	} else if (id == 3 || id == 9) { // hanging willow and ivy strands
+		int strands = id == 3 ? 7 : 4;
+		for (int s = 0; s < strands; s++) {
+			float x = (float(s) + 0.5) / float(strands) * 1.7 - 0.85;
+			float low = -0.95 + 0.7 * rnd(ivec2(s, id), 9);
+			float sway = 0.10 * (rnd(ivec2(s, id), 10) - 0.5);
+			stem(ink, p, vec2(x, 1.0), vec2(x + sway, low), 0.012, hex(0x57502Fu), 0.1);
+			int count = id == 3 ? 26 : 17;
+			for (int i = 0; i < count; i++) {
+				ivec2 c = ivec2(i + s * 50, id);
+				float t = (float(i) + rnd(c, 1)) / float(count);
+				vec2 at = vec2(x + sway * t, mix(0.98, low, t));
+				float side = (i & 1) == 0 ? 1.0 : -1.0;
+				float l = id == 3 ? 0.22 : 0.21 * mix(1.15, 0.6, t);
+				float a = -PI / 2.0 + side * (id == 3 ? 0.55 : 1.15) * (0.6 + 0.6 * rnd(c, 2));
+				float tone = 0.7 * rnd(c, 3) + 0.3 * (1.0 - t);
+				vec3 col = id == 3 ? ramp(hex(0x5A7A33u), hex(0x7E9C42u), hex(0xAEC062u), tone) : ramp(hex(0x2F5423u), hex(0x4B7A2Du), hex(0x7BA443u), tone);
+				leaf(ink, p, at, at + l * dir(a), id == 3 ? 0.13 : 0.40, col, 0.2 + 0.7 * rnd(c, 4), 0.0);
+			}
+		}
+	} else if (id == 4 || id == 5) { // palm and fern fronds, pointing up
+		stem(ink, p, vec2(0.0, -1.0), vec2(0.0, 0.95), 0.03, id == 4 ? hex(0x8D8A46u) : hex(0x5C7030u), 0.95);
+		for (int i = 0; i < 64; i++) {
+			ivec2 c = ivec2(i, id);
+			float t = float(i / 2) / 32.0;
+			float side = (i & 1) == 0 ? 1.0 : -1.0;
+			vec2 at = vec2(0.0, mix(id == 4 ? -0.7 : -0.85, 0.93, t));
+			float l = (id == 4 ? 0.95 : 0.80) * sin(PI * mix(0.18, 0.97, t)) * (0.9 + 0.2 * rnd(c, 1));
+			vec2 to = at + l * dir(PI / 2.0 - side * (id == 4 ? 0.85 : 1.15));
+			vec3 col = id == 4 ? ramp(hex(0x5B7434u), hex(0x829748u), hex(0xB1B968u), rnd(c, 2)) : ramp(hex(0x3B6228u), hex(0x5B8A34u), hex(0x8DB650u), rnd(c, 2));
+			leaf(ink, p, at, to, id == 4 ? 0.055 : 0.11, col, rnd(c, 3), 0.0);
+		}
+	} else if (id == 6 || id == 10 || id == 11 || id == 12) { // reeds, grass, dry grass, flowers
+		int count = id == 6 ? 22 : 26;
+		for (int i = 0; i < count; i++) {
+			ivec2 c = ivec2(i, id);
+			float x = (rnd(c, 1) - 0.5) * (id == 6 ? 1.1 : 0.9);
+			float tall = (id == 6 ? 1.5 : 1.15) * (0.55 + 0.6 * rnd(c, 2));
+			float lean = x * (id == 6 ? 0.35 : 1.0) + 0.3 * (rnd(c, 3) - 0.5);
+			float tone = 0.8 * rnd(c, 4) + 0.1;
+			vec3 a = id == 11 ? hex(0x8E7638u) : (id == 6 ? hex(0x566B2Eu) : hex(0x3F6420u));
+			vec3 b = id == 11 ? hex(0xB79C55u) : (id == 6 ? hex(0x7F8F42u) : hex(0x64902Eu));
+			vec3 d = id == 11 ? hex(0xDBC77Fu) : (id == 6 ? hex(0xB5B467u) : hex(0xA3C24Eu));
+			// A bent blade: two parts, wide at the bottom and pointed at the top.
+			vec2 q = vec2(x, -1.0); float y = clamp((p.y + 1.0) / tall, 0.0, 1.0);
+			float middle = x + lean * y * y;
+			float w = (id == 6 ? 0.035 : 0.062) * (1.0 - pow(y, 1.6)) * (0.8 + 0.5 * rnd(c, 5));
+			float high = rnd(c, 6);
+			if (p.y + 1.0 < tall && abs(p.x - middle) < w && high > ink.high) {
+				ink.col = ramp(a, b, d, 0.25 * tone + 0.75 * y) * (p.x > middle ? 1.0 : 0.86) * mix(0.62, 1.0, smoothstep(0.0, 0.4, y));
+				ink.alpha = 1.0; ink.high = high;
+			}
+			vec2 tip = vec2(x + lean, -1.0 + tall);
+			if (id == 6 && i < 7) { stem(ink, p, tip - vec2(0.0, 0.05), tip - vec2(0.0, 0.32), 0.035, hex(0x6B4526u), 2.0); }
+			if (id == 12 && i < 9) for (int k = 0; k < 5; k++)
+				leaf(ink, p, tip, tip + 0.11 * dir(float(k) * 1.2566 + rnd(c, 7)), 0.42, i % 3 == 0 ? hex(0xE9E3F2u) : (i % 3 == 1 ? hex(0xA88AD0u) : hex(0xF0D065u)), 3.0, 0.0);
+		}
+	} else if (id == 7 || id == 13) { // twigs
+		for (int i = 0; i < 46; i++) {
+			ivec2 c = ivec2(i, id);
+			float a = PI / 2.0 + (rnd(c, 1) - 0.5) * 2.3;
+			vec2 from = vec2((rnd(c, 2) - 0.5) * 0.2, -1.0) + dir(a) * rnd(c, 3) * 0.9;
+			vec2 to = from + dir(a + (rnd(c, 4) - 0.5) * 1.3) * (0.35 + 0.5 * rnd(c, 5));
+			stem(ink, p, from, to, 0.022, ramp(hex(0x5E4A33u), hex(0x81694Bu), hex(0xA99170u), rnd(c, 6)), rnd(c, 7) * 0.5);
+			if (id == 7) for (int k = 0; k < 4; k++) {
+				vec2 at = mix(from, to, 0.35 + 0.2 * float(k));
+				leaf(ink, p, at, at + 0.13 * dir(a + (rnd(c, 8 + k) - 0.5) * 3.0), 0.26, ramp(hex(0x7C7238u), hex(0xA3934Fu), hex(0xCDBB7Bu), rnd(c, 20 + k)), 0.5 + 0.5 * rnd(c, 30 + k), 0.0);
+			}
+		}
+	}
+	return ink;
+}
+
+uint pack(vec4 c) { uvec4 v = uvec4(clamp(c, 0.0, 1.0) * 255.0 + 0.5); return v.r | v.g << 8 | v.b << 16 | v.a << 24; }
+
+void main() {
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(px, ivec2(params.size)))) return;
+	int out_index = px.y * params.size + px.x;
+	if (params.foliage == 1) {
+		// Four by four pictures. Two by two samples for clean edges.
+		int cell = params.size / 4;
+		int id = px.y / cell * 4 + px.x / cell;
+		vec3 col = vec3(0.0); float alpha = 0.0;
+		for (int s = 0; s < 4; s++) {
+			vec2 p = (vec2(px % cell) + vec2(0.25 + 0.5 * float(s & 1), 0.25 + 0.5 * float(s >> 1))) / float(cell) * 2.0 - 1.0;
+			Ink ink = foliage(id, vec2(p.x, -p.y) * 1.03);
+			col += ink.col * ink.alpha; alpha += ink.alpha;
+		}
+		albedo[out_index] = pack(vec4(alpha > 0.0 ? col / alpha : vec3(0.0), alpha / 4.0));
+		return;
+	}
+	float texel = 1.0 / float(params.size), rough, skip;
+	vec2 uv = (vec2(px) + 0.5) * texel;
+	vec4 c = ground(params.id, uv, rough);
+	float right = ground(params.id, uv + vec2(texel, 0.0), skip).a, down = ground(params.id, uv + vec2(0.0, texel), skip).a;
+	vec3 n = normalize(vec3((c.a - right) * 26.0, (down - c.a) * -26.0, 1.0));
+	albedo[out_index] = pack(c);
+	normals[out_index] = pack(vec4(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5, n.z * 0.5 + 0.5, rough));
+}

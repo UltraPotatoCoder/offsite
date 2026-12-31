@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/viaduct_pier_0.res" id="1_e32x3"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/viaduct_pier_1.res" id="2_6q2sg"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_b62rv"]
+size = Vector3(2.2, 1.5, 10.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_l5yyj"]
+size = Vector3(1.9, 26, 2.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_qfr0m"]
+size = Vector3(1.9, 26, 2.1)
+
+[node name="ViaductPier" type="StaticBody3D" unique_id=1464438388]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1569065991]
+visibility_range_end = 300.0
+mesh = ExtResource("1_e32x3")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1861324964]
+visibility_range_begin = 300.0
+visibility_range_end = 4000.0
+mesh = ExtResource("2_6q2sg")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=102442679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.8, 0)
+shape = SubResource("BoxShape3D_b62rv")
+
+[node name="Solid2" type="CollisionShape3D" parent="." unique_id=2010927121]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -16, -3)
+shape = SubResource("BoxShape3D_l5yyj")
+
+[node name="Solid3" type="CollisionShape3D" parent="." unique_id=227917839]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -16, 3)
+shape = SubResource("BoxShape3D_qfr0m")

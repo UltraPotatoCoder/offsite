@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/traffic_light_0.res" id="1_p68di"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/traffic_light_1.res" id="2_am00i"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_yogjy"]
+height = 7.0
+radius = 0.16
+
+[node name="TrafficLight" type="StaticBody3D" unique_id=1721996508]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=2010137829]
+visibility_range_end = 90.0
+mesh = ExtResource("1_p68di")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=871422914]
+visibility_range_begin = 90.0
+visibility_range_end = 500.0
+mesh = ExtResource("2_am00i")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=623231655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+shape = SubResource("CylinderShape3D_yogjy")

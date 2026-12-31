@@ -1,0 +1,156 @@
+[gd_resource type="Terrain3DAssets" format=3]
+
+[ext_resource type="Texture2D" path="res://modules/art/ground/grass_albedo.png" id="1_2j484"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/grass_normal.png" id="2_njwgj"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/needles_albedo.png" id="3_oifk1"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/needles_normal.png" id="4_6elt6"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/dirt_albedo.png" id="5_3y38w"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/dirt_normal.png" id="6_qs7ld"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/rock_albedo.png" id="7_c3jlu"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/rock_normal.png" id="8_qkubr"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/sand_albedo.png" id="9_xg4tx"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/sand_normal.png" id="10_pq6g6"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/red_rock_albedo.png" id="11_3ou2g"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/red_rock_normal.png" id="12_fty5x"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/mud_albedo.png" id="13_vrrrt"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/mud_normal.png" id="14_hokwf"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/snow_albedo.png" id="15_y2qs8"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/snow_normal.png" id="16_qt6or"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/asphalt_albedo.png" id="17_x4j5c"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/asphalt_normal.png" id="18_mxyay"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/gravel_albedo.png" id="19_1hfye"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/gravel_normal.png" id="20_o00h6"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/dry_grass_albedo.png" id="21_10ljw"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/dry_grass_normal.png" id="22_2xxsg"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/rubble_albedo.png" id="23_u7j52"]
+[ext_resource type="Texture2D" path="res://modules/art/ground/rubble_normal.png" id="24_615q5"]
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_8okby"]
+name = "Grass"
+albedo_texture = ExtResource("1_2j484")
+normal_texture = ExtResource("2_njwgj")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.22
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_361e5"]
+name = "Needles"
+id = 1
+albedo_texture = ExtResource("3_oifk1")
+normal_texture = ExtResource("4_6elt6")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.2
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_666fq"]
+name = "Dirt"
+id = 2
+albedo_texture = ExtResource("5_3y38w")
+normal_texture = ExtResource("6_qs7ld")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.18
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_y3w3i"]
+name = "Rock"
+id = 3
+albedo_texture = ExtResource("7_c3jlu")
+normal_texture = ExtResource("8_qkubr")
+normal_depth = 0.8
+ao_strength = 0.6
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_7rypq"]
+name = "Sand"
+id = 4
+albedo_texture = ExtResource("9_xg4tx")
+normal_texture = ExtResource("10_pq6g6")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.14
+detiling_rotation = 0.05
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_mujjt"]
+name = "Red Rock"
+id = 5
+albedo_texture = ExtResource("11_3ou2g")
+normal_texture = ExtResource("12_fty5x")
+normal_depth = 0.8
+ao_strength = 0.6
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_g5o6r"]
+name = "Mud"
+id = 6
+albedo_texture = ExtResource("13_vrrrt")
+normal_texture = ExtResource("14_hokwf")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.18
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ydp8f"]
+name = "Snow"
+id = 7
+albedo_texture = ExtResource("15_y2qs8")
+normal_texture = ExtResource("16_qt6or")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.12
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_1svy0"]
+name = "Asphalt"
+id = 8
+albedo_texture = ExtResource("17_x4j5c")
+normal_texture = ExtResource("18_mxyay")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.13
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_2lt45"]
+name = "Gravel"
+id = 9
+albedo_texture = ExtResource("19_1hfye")
+normal_texture = ExtResource("20_o00h6")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.28
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_h4007"]
+name = "Dry Grass"
+id = 10
+albedo_texture = ExtResource("21_10ljw")
+normal_texture = ExtResource("22_2xxsg")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.22
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_aj3jt"]
+name = "Rubble"
+id = 11
+albedo_texture = ExtResource("23_u7j52")
+normal_texture = ExtResource("24_615q5")
+normal_depth = 0.8
+ao_strength = 0.6
+uv_scale = 0.16
+detiling_rotation = 0.35
+detiling_shift = 0.2
+
+[resource]
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_8okby"), SubResource("Terrain3DTextureAsset_361e5"), SubResource("Terrain3DTextureAsset_666fq"), SubResource("Terrain3DTextureAsset_y3w3i"), SubResource("Terrain3DTextureAsset_7rypq"), SubResource("Terrain3DTextureAsset_mujjt"), SubResource("Terrain3DTextureAsset_g5o6r"), SubResource("Terrain3DTextureAsset_ydp8f"), SubResource("Terrain3DTextureAsset_1svy0"), SubResource("Terrain3DTextureAsset_2lt45"), SubResource("Terrain3DTextureAsset_h4007"), SubResource("Terrain3DTextureAsset_aj3jt")])

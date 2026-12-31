@@ -136,7 +136,7 @@ visible = false
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -344.0
+offset_left = -424.0
 offset_top = 24.0
 offset_right = -24.0
 offset_bottom = 84.0
@@ -144,6 +144,13 @@ grow_horizontal = 0
 theme = ExtResource("2")
 script = ExtResource("3")
 
-[node name="Rows" type="VBoxContainer" parent="TestPanel"]
+[node name="Column" type="VBoxContainer" parent="TestPanel"]
+layout_mode = 2
+
+[node name="Facts" type="Label" parent="TestPanel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="TestPanel/Column"]
 unique_name_in_owner = true
 layout_mode = 2
