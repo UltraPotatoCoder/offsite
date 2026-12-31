@@ -138,7 +138,8 @@ func _check_handling() -> void:
 		var radius := _bike.position.distance_to(before) / maxf(turned, 0.001)
 		print("at %.0f km/h it turns in a %.1f m circle, leaning %.0f degrees" % [
 				speed * 3.6, radius, rad_to_deg(_bike.lean)])
-		_expect(radius < maxf(3.5, speed * speed / 9.0), "it turns tightly at %.0f m/s" % speed)
+		_expect(radius < maxf(3.0, speed * speed / 13.0), "it turns tightly at %.0f m/s" % speed)
+		_expect(_bike.lean > 0.2 and _bike.lean < 0.6, "it leans, but not too far")
 		await _ride(0.6, 0.1, 0.0)
 		_expect(absf(_bike.lean) < 0.1, "it comes back up after a corner")
 
@@ -186,8 +187,11 @@ func _check_standing() -> void:
 	_expect(survivor.hips_transform().origin.y - _bike.position.y > sitting + 0.2, "the rider stands up")
 	await _ride(0.6, 0.3, 1.0)
 	var body: Node3D = survivor.find_child("Chest")
-	_expect(_bike.lean > 0.5, "the bike still leans")
-	_expect(-body.global_rotation.z < _bike.lean * 0.7, "a standing rider leans less than the bike")
+	_expect(_bike.lean > 0.3, "the bike still leans")
+	# How far the shoulders tip to the side. The chest also bends forward, so its z rotation is not that.
+	var tipped := asin(-body.global_basis.x.normalized().y)
+	print("the bike leans %.0f degrees, the standing rider %.0f" % [rad_to_deg(_bike.lean), rad_to_deg(tipped)])
+	_expect(tipped < _bike.lean * 0.7, "a standing rider leans less than the bike")
 	for hand in 2:
 		var held: Node3D = survivor.find_child("Hand" + ["Left", "Right"][hand])
 		_expect(held.global_position.distance_to(_bike._holds[hand].global_position) < 0.13, "both hands hold the bars")

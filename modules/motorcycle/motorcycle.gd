@@ -72,7 +72,9 @@ var _rear: Wheel
 var _crashed := false
 var _landing_hit := 0.0
 var _send_in := 0.0
-var _lean_speed := 0.0
+## The sideways push of the corner, compared with gravity, and how fast it changes.
+var _corner := 0.0
+var _corner_speed := 0.0
 var _brake := 0.0
 var _seconds_stopped := 0.0
 var _seconds_sunk := 0.0
@@ -174,7 +176,8 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 		_push_along(throttle, skid, weight, delta)
 		_turn(skid, gravity, weight, delta)
 	else:
-		_lean_towards(steering * 0.25, delta)
+		_corner_towards(0.0, delta)
+		_lean_towards(steering * 0.2, delta)
 		# The nose slowly follows the direction of travel.
 		var flat := Vector2(velocity.x, velocity.z).length()
 		var target := clampf(atan2(velocity.y, maxf(flat, 5.0)), -0.5, 0.5)
@@ -319,6 +322,8 @@ func _on_rider_changed(before: int) -> void:
 	var me := multiplayer.get_unique_id()
 	_send_in = 0.0
 	_crashed = false
+	_corner = 0.0
+	_corner_speed = 0.0
 	if before != 0:
 		if before != me:
 			_go_to_sent_place()
@@ -438,17 +443,18 @@ func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> vo
 		_pitch_speed += push * room * WEIGHT_HEIGHT / PITCH_INERTIA * delta
 
 
-## Leans the bike, which is what turns it, and keeps it from sliding sideways.
+## Turns the bike, leans it into the corner, and keeps it from sliding sideways.
 func _turn(skid: bool, gravity: float, weight: float, delta: float) -> void:
 	var speed := velocity.dot(-global_basis.z)
 	var fast := absf(speed)
 	# Braking leaves a little less grip for the corner.
 	var side_grip := data.cornering_grip * weight * (1.0 - 0.2 * _brake)
 	var tightest := minf(fast * fast / data.turning_radius, side_grip)
-	_lean_towards(clampf(atan(steering * tightest / gravity), -MAX_LEAN, MAX_LEAN) * signf(speed), delta)
+	_corner_towards(steering * tightest / gravity * signf(speed), delta)
+	_lean_towards(clampf(atan(_corner) * data.lean_amount, -MAX_LEAN, MAX_LEAN), delta)
 
 	var most := fast / data.turning_radius
-	var turn_speed := clampf(gravity * tan(clampf(lean, -MAX_LEAN, MAX_LEAN)) / maxf(fast, 0.5), -most, most)
+	var turn_speed := clampf(gravity * _corner / maxf(fast, 0.5), -most, most)
 	if skid and fast > 3.0:
 		var slide := atan2(velocity.dot(global_basis.x), fast)
 		# The back swings out until it slides far enough, and follows the bars.
@@ -460,10 +466,14 @@ func _turn(skid: bool, gravity: float, weight: float, delta: float) -> void:
 	velocity -= global_basis.x * clampf(sideways, -stop, stop)
 
 
-## Tips over smoothly, without swinging past the target.
+## Goes into and out of a corner smoothly, without swinging past the target.
+func _corner_towards(target: float, delta: float) -> void:
+	_corner_speed += ((target - _corner) * data.agility - 2.0 * _corner_speed) * data.agility * delta
+	_corner += _corner_speed * delta
+
+
 func _lean_towards(target: float, delta: float) -> void:
-	_lean_speed += ((target - lean) * data.agility - 2.0 * _lean_speed) * data.agility * delta
-	lean += _lean_speed * delta
+	lean = lerpf(lean, target, 1.0 - exp(-12.0 * delta))
 
 
 # --- Water --------------------------------------------------------------------------
@@ -532,7 +542,8 @@ func _set_place(place: Transform3D) -> void:
 	_pitch_speed = 0.0
 	lean = 0.0
 	velocity = Vector3.ZERO
-	_lean_speed = 0.0
+	_corner = 0.0
+	_corner_speed = 0.0
 	_brake = 0.0
 	_seconds_in_air = 0.0
 	_seconds_sunk = 0.0

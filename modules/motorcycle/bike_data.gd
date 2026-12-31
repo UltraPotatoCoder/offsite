@@ -19,11 +19,14 @@ extends Resource
 ## How steep it climbs. Above 1 that is more than 45°.
 @export_range(0.1, 2.0, 0.05) var grip: float = 1.1
 @export_range(0.1, 2.0, 0.05) var braking_grip: float = 1.4
-## How hard it corners, which is also how far it leans.
-@export_range(0.1, 2.0, 0.05) var cornering_grip: float = 1.25
-@export_range(1.0, 10.0, 0.1, "suffix:m") var turning_radius: float = 2.6
-## How quickly it tips into a corner and comes back up.
-@export_range(2.0, 20.0, 0.5) var agility: float = 9.0
+## How hard it corners.
+@export_range(0.1, 3.0, 0.05) var cornering_grip: float = 1.7
+@export_range(1.0, 10.0, 0.1, "suffix:m") var turning_radius: float = 2.2
+## How quickly it goes into a corner and comes back out.
+@export_range(2.0, 20.0, 0.5) var agility: float = 13.0
+## How far it leans in a corner. 1 is what a real bike needs, and less is only for looks:
+## it does not change how well it turns.
+@export_range(0.0, 1.0, 0.05) var lean_amount: float = 0.5
 
 @export_group("Suspension")
 ## How far a wheel can move up from where it normally sits.
