@@ -179,6 +179,12 @@ func _check_standing() -> void:
 	await _ride(1.0, 0.5, 0.0)
 	var survivor: Survivor = _player.get_node("Survivor")
 	var sitting := survivor.hips_transform().origin.y - _bike.position.y
+	await _ride(0.6, 0.3, -1.0)
+	var chest: Node3D = survivor.find_child("Chest")
+	_expect(_bike.lean < -0.3, "the bike leans under a sitting rider")
+	_expect(absf(asin(chest.global_basis.x.normalized().y)) < deg_to_rad(5.5), "a sitting rider leans at most 5 degrees")
+	_expect_holding(survivor)
+	await _ride(1.0, 0.3, 0.0)
 	var press := InputEventAction.new()
 	press.action = "stand_on_bike"
 	press.pressed = true
@@ -186,18 +192,22 @@ func _check_standing() -> void:
 	await _ride(0.6, 0.3, 0.0)
 	_expect(survivor.hips_transform().origin.y - _bike.position.y > sitting + 0.2, "the rider stands up")
 	await _ride(0.6, 0.3, 1.0)
-	var body: Node3D = survivor.find_child("Chest")
 	_expect(_bike.lean > 0.3, "the bike still leans")
 	# How far the shoulders tip to the side. The chest also bends forward, so its z rotation is not that.
-	var tipped := asin(-body.global_basis.x.normalized().y)
+	var tipped := asin(-chest.global_basis.x.normalized().y)
 	print("the bike leans %.0f degrees, the standing rider %.0f" % [rad_to_deg(_bike.lean), rad_to_deg(tipped)])
-	_expect(tipped < _bike.lean * 0.7, "a standing rider leans less than the bike")
-	for hand in 2:
-		var held: Node3D = survivor.find_child("Hand" + ["Left", "Right"][hand])
-		_expect(held.global_position.distance_to(_bike._holds[hand].global_position) < 0.13, "both hands hold the bars")
+	_expect(tipped > 0.0 and tipped < deg_to_rad(5.5), "a standing rider leans at most 5 degrees")
+	_expect_holding(survivor)
 	Input.parse_input_event(press)
 	await _ride(0.6, 0.0, 0.0)
 	_expect(not _player.is_standing, "the rider sits down again")
+
+
+func _expect_holding(survivor: Survivor) -> void:
+	for i in 4:
+		var limb: Node3D = survivor.find_child(["HandLeft", "HandRight", "FootLeft", "FootRight"][i])
+		_expect(limb.global_position.distance_to(_bike._holds[i].global_position) < (0.12 if i < 2 else 0.17),
+				"the %s stays in place" % limb.name)
 
 
 func _check_falls() -> void:
