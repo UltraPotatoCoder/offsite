@@ -12,6 +12,9 @@ const GROUND_LAYER := 1
 ## Getting off is only possible below this speed, in m/s.
 const GET_OFF_SPEED := 4.0
 const STEERING_SPEED := 4.0
+## Seconds between two updates to the other players.
+const SEND_RIDDEN := 0.03
+const SEND_PARKED := 0.2
 const MAX_PITCH := 1.15
 const MAX_LEAN := 0.75
 const LYING_LEAN := 1.2
@@ -33,13 +36,13 @@ const PITCH_INERTIA := 0.36
 			if is_node_ready():
 				_on_rider_changed(before)
 
-# What the rider's PC sends to the others.
-@export var net_position := Vector3.ZERO
+# What the rider's PC sends to the others, or the host for a parked bike.
+var net_position := Vector3.ZERO
 ## Pitch, yaw, steering, lean.
-@export var net_pose := Vector4.ZERO
-@export var net_velocity := Vector3.ZERO
+var net_pose := Vector4.ZERO
+var net_velocity := Vector3.ZERO
 ## How far the front and rear wheel are pushed up.
-@export var net_wheels := Vector2.ZERO
+var net_wheels := Vector2.ZERO
 
 var steering := 0.0
 var lean := 0.0
@@ -56,6 +59,7 @@ var _rear: Wheel
 ## Set between a crash and the host taking the bike back.
 var _crashed := false
 var _landing_hit := 0.0
+var _send_in := 0.0
 ## Left hand, right hand, left foot, right foot.
 var _holds: Array[Node3D] = []
 
@@ -66,7 +70,6 @@ var _holds: Array[Node3D] = []
 @onready var _seat: Node3D = $Visual/Seat
 @onready var _reach: Area3D = $Reach
 @onready var _prompt: Label3D = $Prompt
-@onready var _ride_sync: MultiplayerSynchronizer = $RideSync
 
 
 class Wheel:
@@ -189,6 +192,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _is_mine():
+		_share(delta)
 		var part := Engine.get_physics_interpolation_fraction() if is_ridden_by_me() else 1.0
 		_visual.global_transform = _previous.interpolate_with(global_transform, part)
 	else:
@@ -250,6 +254,27 @@ func _ask_to_move(place: Transform3D) -> void:
 		_set_place(place)
 
 
+func _share(delta: float) -> void:
+	_send_in -= delta
+	if _send_in <= 0.0:
+		_send_in = SEND_PARKED if rider_id == 0 else SEND_RIDDEN
+		_receive_state.rpc(net_position, net_pose, net_velocity, net_wheels)
+
+
+## A message and not a MultiplayerSynchronizer, because the sender changes when someone
+## gets on or off. Updates from the previous one can still be on their way then. They are
+## normal and are dropped here, where a synchronizer reports each one as an error.
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _receive_state(place: Vector3, pose: Vector4, speed: Vector3, wheels: Vector2) -> void:
+	var sender := rider_id if rider_id != 0 else 1
+	if multiplayer.get_remote_sender_id() != sender or _is_mine():
+		return
+	net_position = place
+	net_pose = pose
+	net_velocity = speed
+	net_wheels = wheels
+
+
 func _on_player_left(peer_id: int) -> void:
 	if multiplayer.is_server() and rider_id == peer_id:
 		rider_id = 0
@@ -262,7 +287,7 @@ func _is_mine() -> bool:
 
 func _on_rider_changed(before: int) -> void:
 	var me := multiplayer.get_unique_id()
-	_ride_sync.set_multiplayer_authority(rider_id if rider_id != 0 else 1)
+	_send_in = 0.0
 	_crashed = false
 	if before != 0:
 		if before != me:
@@ -479,7 +504,8 @@ func _is_closest_to_me() -> bool:
 
 func _distance_to_me() -> float:
 	for body in _reach.get_overlapping_bodies():
-		if body.is_multiplayer_authority():
+		# A player who just left the game stays in this list for one more moment.
+		if body.is_inside_tree() and body.is_multiplayer_authority():
 			return global_position.distance_to(body.global_position)
 	return INF
 

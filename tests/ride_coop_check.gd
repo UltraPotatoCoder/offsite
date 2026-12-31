@@ -51,6 +51,16 @@ func _run() -> void:
 			_finish("a rider does not sit on their bike")
 			return
 
+	# Updates from someone who is not the rider have to be dropped, as when they arrive late.
+	for other: Motorcycle in _riders():
+		if other != bike:
+			for i in 10:
+				other._receive_state.rpc(Vector3(0, 500, 0), Vector4.ZERO, Vector3.ZERO, Vector2.ZERO)
+	await get_tree().create_timer(0.5).timeout
+	if _riders().any(func(seen: Motorcycle) -> bool: return seen.position.y > 1.0):
+		_finish("a player moved someone else's bike")
+		return
+
 	bike.set_physics_process(false)
 	for i in 90:
 		await get_tree().physics_frame
