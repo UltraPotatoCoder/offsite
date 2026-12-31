@@ -20,10 +20,12 @@ signal session_ended(reason: String)
 signal player_joined(peer_id: int)
 signal player_left(peer_id: int)
 
-# Riding, sent by the motorcycle module on every PC.
+# Riding, sent on every PC: rider_stood by the player module, the rest by the motorcycle module.
 ## A player got on and sits at [param seat]. [param holds] is where the left hand, right
 ## hand, left foot and right foot go.
 signal ride_started(peer_id: int, seat: Node3D, holds: Array[Node3D])
+## A player stood up on the pegs, or sat down again.
+signal rider_stood(peer_id: int, standing: bool)
 ## A player got off, and stands at [param exit].
 signal ride_ended(peer_id: int, exit: Transform3D)
 ## Sent by a player who just appeared. Every ridden bike answers with ride_started.

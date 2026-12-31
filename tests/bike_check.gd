@@ -31,6 +31,7 @@ func _ready() -> void:
 	await _check_handling()
 	await _check_water()
 	await _check_standing()
+	await _check_tail()
 
 	_bike.place_at(Transform3D.IDENTITY)
 	await _ride(0.5, 0.0, 0.0)
@@ -227,6 +228,48 @@ func _expect_holding(survivor: Survivor) -> void:
 		var limb: Node3D = survivor.find_child(["HandLeft", "HandRight", "FootLeft", "FootRight"][i])
 		_expect(limb.global_position.distance_to(_bike._holds[i].global_position) < (0.12 if i < 2 else 0.17),
 				"the %s stays in place" % limb.name)
+
+
+## The back slips in a corner and wobbles at high speed, both less when standing up.
+func _check_tail() -> void:
+	var slips: Array[float] = []
+	var wobbles: Array[float] = []
+	var marks := { "front": 0.0, "rear": 0.0 }
+	var watch := func(_wheel: Node3D, _place: Vector3, _up: Vector3, _speed: Vector3, slip: float, leader: Node3D) -> void:
+		var which := "front" if leader == null else "rear"
+		marks[which] = maxf(marks[which], slip)
+	for stands: bool in [false, true]:
+		_player.is_standing = stands
+		_bike.place_at(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(20, 0, 0)))
+		await _ride(0.6, 0.0, 0.0)
+		_bike.velocity = Vector3(-14, 0, 0)
+		await _ride(0.2, 0.4, 1.0)
+		# Being put at speed in one step is not wheel spin.
+		_bike._gain = 0.0
+		Events.wheel_rolled.connect(watch)
+		await _ride(0.5, 0.4, 1.0)
+		Events.wheel_rolled.disconnect(watch)
+		slips.append(rad_to_deg(_bike._slide_angle()))
+
+		for speed: float in [16.0, 28.0]:
+			_bike.place_at(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(20, 0, 0)))
+			await _ride(0.4, 0.0, 0.0)
+			_bike.velocity = Vector3(-speed, 0, 0)
+			var most := 0.0
+			for i in 80:
+				_bike.velocity = _bike.velocity.normalized() * speed
+				await _ride(STEP * 1.01, 0.0, 0.0)
+				most = maxf(most, absf(angle_difference(_bike.rotation.y, PI / 2.0)))
+			wobbles.append(rad_to_deg(most))
+			_expect(absf(_bike.position.z) < 0.4, "it stays on its path")
+	_player.is_standing = false
+	print("sitting slips %.1f degrees and wobbles %.1f, standing %.1f and %.1f" % [slips[0], wobbles[1], slips[1], wobbles[3]])
+	print("slip for the tracks: front %.2f, rear %.2f" % [marks.front, marks.rear])
+	_expect(slips[0] > 4.0 and slips[0] < 15.0, "the back slips a little")
+	_expect(slips[1] > 0.0 and slips[1] < slips[0] * 0.5, "it slips less when standing")
+	_expect(wobbles[0] < 0.2 and wobbles[1] > 1.0, "it wobbles only at high speed")
+	_expect(wobbles[3] < wobbles[1] * 0.5, "it wobbles less when standing")
+	_expect(marks.rear > marks.front and marks.rear < 0.5, "the tracks show a little slip of the rear wheel")
 
 
 func _check_falls() -> void:

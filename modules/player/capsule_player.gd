@@ -35,7 +35,11 @@ var flying := false
 				_on_down_changed()
 
 ## Standing up on the bike. Sent to the others too.
-@export var is_standing := false
+@export var is_standing := false:
+	set(value):
+		if value != is_standing:
+			is_standing = value
+			Events.rider_stood.emit(peer_id, value)
 
 var health := MAX_HEALTH
 ## From 0 to 1. Step 7 sets it from the gear you wear.

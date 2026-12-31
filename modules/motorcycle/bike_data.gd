@@ -28,6 +28,19 @@ extends Resource
 ## it does not change how well it turns.
 @export_range(0.0, 1.0, 0.05) var lean_amount: float = 0.5
 
+@export_group("Slip and wobble")
+## The most the back slides out in a hard corner on full throttle. Less throttle, less slip.
+@export_range(0.0, 30.0, 0.5, "suffix:°") var rear_slip: float = 11.0
+## Above this speed the tail starts to wobble.
+@export_range(5.0, 80.0, 0.5, "suffix:m/s") var wobble_from: float = 19.5
+## How far the tail wobbles to each side at top speed.
+@export_range(0.0, 10.0, 0.1, "suffix:°") var wobble: float = 3.5
+@export_range(0.5, 6.0, 0.1, "suffix:Hz") var wobble_rate: float = 2.2
+## Grip when standing on the pegs, compared with sitting.
+@export_range(1.0, 2.0, 0.05) var standing_grip: float = 1.2
+## How much of the slip and wobble is left when standing.
+@export_range(0.0, 1.0, 0.05) var standing_slip: float = 0.3
+
 @export_group("Suspension")
 ## How far a wheel can move up from where it normally sits.
 @export_range(0.02, 0.4, 0.01, "suffix:m") var bump_travel: float = 0.2
