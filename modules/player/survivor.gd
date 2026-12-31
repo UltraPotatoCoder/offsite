@@ -6,8 +6,14 @@ extends Node3D
 ## On foot this node is at the feet. On a bike it is at the seat.
 
 const SMOOTHING := 14.0
-## The most the rider leans to each side on a bike. The bike leans further, under them.
-const MOST_LEAN := deg_to_rad(5.0)
+## The most the rider leans to each side on a bike, riding slowly and riding fast. It
+## grows smoothly between the two speeds. The bike leans further, under the rider.
+const SLOW_LEAN := deg_to_rad(5.0)
+const FAST_LEAN := deg_to_rad(10.0)
+const SLOW_KMH := 30.0
+const FAST_KMH := 60.0
+## The rider reaches that limit when the bike leans this far.
+const FULL_BIKE_LEAN := deg_to_rad(25.0)
 const EYES := Vector3(0.0, 0.195, -0.10)
 ## Limbs that become a physics body in a fall: where the bone ends, how thick it is,
 ## how heavy it is, and how far it swings. A hinge has its lowest and highest angle.
@@ -118,12 +124,13 @@ func walk(moving: Vector3, on_floor: bool, delta: float) -> void:
 
 ## Riding a bike. [param holds] is what the hands and feet are on: left hand, right hand,
 ## left foot, right foot. [param standing] goes from 0 on the seat to 1 up on the pegs,
-## and the bike leans under the rider, who stays more upright.
-func ride(holds: Array[Node3D], standing: float) -> void:
+## and the bike leans under the rider, who stays more upright. [param speed] is in m/s.
+func ride(holds: Array[Node3D], standing: float, speed: float) -> void:
 	_facing = 0.0
 	$Model.rotation.y = 0.0
 	var bike_lean := asin(clampf(-global_basis.x.y, -1.0, 1.0))
-	_lean = clampf(bike_lean * 0.2, -MOST_LEAN, MOST_LEAN)
+	var most := lerpf(SLOW_LEAN, FAST_LEAN, smoothstep(SLOW_KMH, FAST_KMH, speed * 3.6))
+	_lean = most * clampf(bike_lean / FULL_BIKE_LEAN, -1.0, 1.0)
 	# How far the body swings back from the bike's lean, around the seat or the pegs.
 	var back := bike_lean - _lean
 	var on_seat := Vector3(0.0, 0.085 + absf(back) * 0.08, 0.0).rotated(Vector3.BACK, back)

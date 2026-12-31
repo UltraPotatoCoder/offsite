@@ -49,6 +49,7 @@ var _seconds_down := 0.0
 var _seconds_since_hurt := 0.0
 var _last_position := Vector3.ZERO
 var _seen_speed := Vector3.ZERO
+var _ride_speed := 0.0
 
 @onready var _survivor: Survivor = $Survivor
 @onready var _pivot: PlayerCamera = $CameraPivot
@@ -152,7 +153,10 @@ func _process(delta: float) -> void:
 	elif is_instance_valid(_seat):
 		global_transform = _seat.global_transform
 		_standing = move_toward(_standing, float(is_standing), delta / STAND_UP_SECONDS)
-		_survivor.ride(_holds, smoothstep(0.0, 1.0, _standing))
+		# Worked out from the movement, as below.
+		var speed := global_position.distance_to(_last_position) / maxf(delta, 0.001)
+		_ride_speed = lerpf(_ride_speed, minf(speed, 60.0), 1.0 - exp(-5.0 * delta))
+		_survivor.ride(_holds, smoothstep(0.0, 1.0, _standing), _ride_speed)
 	else:
 		# Worked out from the movement, so it is the same for players on other PCs.
 		var moved := (global_position - _last_position) / maxf(delta, 0.001)
@@ -174,6 +178,8 @@ func _on_ride_started(rider_id: int, seat: Node3D, holds: Array[Node3D]) -> void
 	_seat = seat
 	_holds = holds
 	_standing = 0.0
+	_ride_speed = 0.0
+	_last_position = seat.global_position
 	_survivor.wear_helmet(true)
 	_set_on_foot(false)
 	_pivot.ride(seat)
