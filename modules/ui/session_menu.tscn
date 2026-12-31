@@ -105,7 +105,7 @@ layout_mode = 2
 
 [node name="Controls" type="Label" parent="Playing"]
 layout_mode = 2
-text = "WASD move, mouse look, Space jump, E ride, V view, Esc menu"
+text = "WASD move, mouse look, Space jump, E ride, C stand on bike, V view, Esc menu"
 
 [node name="Paused" type="CenterContainer" parent="."]
 visible = false

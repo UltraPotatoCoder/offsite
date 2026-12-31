@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _check_obstacles()
 	await _check_handling()
 	await _check_water()
+	await _check_standing()
 
 	_bike.place_at(Transform3D.IDENTITY)
 	await _ride(0.5, 0.0, 0.0)
@@ -170,6 +171,29 @@ func _check_water() -> void:
 	_bike.velocity = Vector3.ZERO
 	await _ride(3.0, 0.0, 0.0)
 	_expect(_bike.position.distance_to(dry) < 1.0, "it comes back out of deep water")
+
+
+func _check_standing() -> void:
+	_bike.place_at(Transform3D(Basis.IDENTITY, Vector3(6, 0, 20)))
+	await _ride(1.0, 0.5, 0.0)
+	var survivor: Survivor = _player.get_node("Survivor")
+	var sitting := survivor.hips_transform().origin.y - _bike.position.y
+	var press := InputEventAction.new()
+	press.action = "stand_on_bike"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await _ride(0.6, 0.3, 0.0)
+	_expect(survivor.hips_transform().origin.y - _bike.position.y > sitting + 0.2, "the rider stands up")
+	await _ride(0.6, 0.3, 1.0)
+	var body: Node3D = survivor.find_child("Chest")
+	_expect(_bike.lean > 0.5, "the bike still leans")
+	_expect(-body.global_rotation.z < _bike.lean * 0.7, "a standing rider leans less than the bike")
+	for hand in 2:
+		var held: Node3D = survivor.find_child("Hand" + ["Left", "Right"][hand])
+		_expect(held.global_position.distance_to(_bike._holds[hand].global_position) < 0.13, "both hands hold the bars")
+	Input.parse_input_event(press)
+	await _ride(0.6, 0.0, 0.0)
+	_expect(not _player.is_standing, "the rider sits down again")
 
 
 func _check_falls() -> void:

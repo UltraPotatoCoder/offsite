@@ -26,6 +26,8 @@ const FALLING := {
 var _limbs: Dictionary[String, Node3D] = {}
 var _rest: Dictionary[String, Transform3D] = {}
 var _bodies: Dictionary[String, RigidBody3D] = {}
+## From 0 on the seat to 1 up on the pegs.
+var _upright := 0.0
 var _step := 0.0
 var _facing := 0.0
 
@@ -60,6 +62,12 @@ func hide_head(hidden: bool) -> void:
 
 func eye_position() -> Vector3:
 	return _limbs["Head"].to_global(EYES)
+
+
+## How much of the bike's lean the view follows in first person. Less when standing,
+## because the head stays more upright.
+func view_lean() -> float:
+	return lerpf(0.5, 0.2, _upright)
 
 
 func hips_transform() -> Transform3D:
@@ -107,15 +115,25 @@ func walk(moving: Vector3, on_floor: bool, delta: float) -> void:
 	_pose(pose, hips, 1.0 - exp(-SMOOTHING * delta))
 
 
-## Sitting on a bike. [param holds] is what the hands and feet are on: left hand,
-## right hand, left foot, right foot.
-func ride(holds: Array[Node3D]) -> void:
+## Riding a bike. [param holds] is what the hands and feet are on: left hand, right hand,
+## left foot, right foot. [param standing] goes from 0 on the seat to 1 up on the pegs,
+## where the bike leans under the rider, who stays more upright.
+func ride(holds: Array[Node3D], standing: float) -> void:
+	_upright = standing
 	_facing = 0.0
 	$Model.rotation.y = 0.0
-	var on_seat := Vector3(0.0, 0.085, 0.0) - _rest["Hips"].origin
+	var on_seat := Vector3(0.0, 0.085, 0.0)
+	var lean := asin(clampf(-global_basis.x.y, -1.0, 1.0)) * standing
+	# The legs swing back a little towards upright, the chest more, and the head the most.
+	var legs := lean * 0.2
+	var chest := lean * 0.35
+	var pegs := to_local((holds[2].global_position + holds[3].global_position) / 2.0)
+	var on_pegs := pegs + Vector3(0.0, 0.88 - absf(lean) * 0.12, 0.06).rotated(Vector3.BACK, legs)
 	_pose({
-		"Hips": Vector3(-0.22, 0.0, 0.0), "Chest": Vector3(-0.22, 0.0, 0.0), "Head": Vector3(0.38, 0.0, 0.0),
-	}, on_seat, 1.0)
+		"Hips": Vector3(lerpf(-0.22, -0.42, standing), 0.0, legs),
+		"Chest": Vector3(lerpf(-0.22, -0.38, standing), 0.0, chest),
+		"Head": Vector3(lerpf(0.38, 0.62, standing), 0.0, lean * 0.3),
+	}, on_seat.lerp(on_pegs, standing) - _rest["Hips"].origin, 1.0)
 	for i in 2:
 		var side: String = ["Left", "Right"][i]
 		var out := global_basis.x * (-1.0 if i == 0 else 1.0)
