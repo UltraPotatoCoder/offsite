@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 			global_position = place + Vector3.UP * (0.45 if _seat != null else 0.3)
 		var roll := 0.0
 		if from_eyes and is_instance_valid(_seat):
-			roll = _seat.global_rotation.z * 0.5
+			roll = _seat.global_rotation.z * _survivor.view_lean()
 		global_basis = Basis.from_euler(Vector3(rotation.x, _yaw, roll))
 	else:
 		_speed = 0.0

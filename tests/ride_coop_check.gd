@@ -51,6 +51,15 @@ func _run() -> void:
 			_finish("a rider does not sit on their bike")
 			return
 
+	# Everyone stands up, and has to be seen standing.
+	for player in _players():
+		if player.peer_id == me:
+			player.is_standing = true
+	if not await _until(func() -> bool: return _players().all(func(player: CapsulePlayer) -> bool:
+			return player.get_node("Survivor").hips_transform().origin.y > 1.15)):
+		_finish("did not see everyone stand up")
+		return
+
 	# Updates from someone who is not the rider have to be dropped, as when they arrive late.
 	for other: Motorcycle in _riders():
 		if other != bike:

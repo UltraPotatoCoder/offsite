@@ -15,6 +15,7 @@ Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb, a wal
 | S | Both brakes. Keep holding after stopping to roll back |
 | A, D | Steer |
 | Space | Rear brake, which makes the back slide out |
+| C | Stand up on the pegs, or sit down |
 | Mouse | Look around |
 | V | Three camera distances, then first person |
 

@@ -15,6 +15,7 @@ const HEAL_AFTER_SECONDS := 8.0
 const HEAL_PER_SECOND := 2.0
 ## The shortest and longest time on the ground after a fall.
 const DOWN_SECONDS := Vector2(1.8, 6.0)
+const STAND_UP_SECONDS := 0.35
 const COLOURS: Array[Color] = [
 	Color("b5392b"), Color("3f7cac"), Color("d9a441"), Color("6a994e"),
 ]
@@ -33,12 +34,17 @@ var flying := false
 			if is_node_ready():
 				_on_down_changed()
 
+## Standing up on the bike. Sent to the others too.
+@export var is_standing := false
+
 var health := MAX_HEALTH
 ## From 0 to 1. Step 7 sets it from the gear you wear.
 var protection := 0.0
 
 var _seat: Node3D
 var _holds: Array[Node3D] = []
+## 0 when sitting on the bike, 1 when standing.
+var _standing := 0.0
 var _seconds_down := 0.0
 var _seconds_since_hurt := 0.0
 var _last_position := Vector3.ZERO
@@ -80,7 +86,11 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if _seat != null:
+		if event.is_action_pressed("stand_on_bike"):
+			is_standing = not is_standing
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		_pivot.rotation.x = clampf(_pivot.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -1.2, 0.6)
 	elif event.is_action_pressed("fly") and OS.is_debug_build():
@@ -141,7 +151,8 @@ func _process(delta: float) -> void:
 				_stand_up()
 	elif is_instance_valid(_seat):
 		global_transform = _seat.global_transform
-		_survivor.ride(_holds)
+		_standing = move_toward(_standing, float(is_standing), delta / STAND_UP_SECONDS)
+		_survivor.ride(_holds, smoothstep(0.0, 1.0, _standing))
 	else:
 		# Worked out from the movement, so it is the same for players on other PCs.
 		var moved := (global_position - _last_position) / maxf(delta, 0.001)
@@ -162,6 +173,7 @@ func _on_ride_started(rider_id: int, seat: Node3D, holds: Array[Node3D]) -> void
 	flying = false
 	_seat = seat
 	_holds = holds
+	_standing = 0.0
 	_survivor.wear_helmet(true)
 	_set_on_foot(false)
 	_pivot.ride(seat)
@@ -180,6 +192,8 @@ func _on_ride_ended(rider_id: int, exit: Transform3D) -> void:
 
 func _leave_seat() -> void:
 	_seat = null
+	if is_multiplayer_authority():
+		is_standing = false
 	_survivor.wear_helmet(false)
 
 
@@ -189,7 +203,7 @@ func _set_on_foot(on_foot: bool) -> void:
 	$CollisionShape3D.set_deferred("disabled", not on_foot)
 	$NameLabel.position.y = 2.1 if on_foot else 1.3
 	set_physics_process(on_foot and is_multiplayer_authority())
-	set_process_unhandled_input(on_foot and is_multiplayer_authority())
+	set_process_unhandled_input(is_multiplayer_authority() and not is_down)
 
 
 # --- Falling and health -------------------------------------------------------------
