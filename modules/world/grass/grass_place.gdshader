@@ -1,7 +1,8 @@
 shader_type particles;
 render_mode disable_velocity, disable_force;
-// Puts grass on the ground around the camera by reading the terrain's own maps on the
-// graphics card. Based on the particle example that comes with Terrain3D (MIT licence).
+// Puts grass on one square of ground by reading the terrain's own maps on the graphics
+// card. A clump depends only on its own whole-numbered place in the world, so it comes
+// back exactly the same every time. Based on the particle example that comes with Terrain3D (MIT licence).
 
 #define MAX_REGIONS 1024
 
@@ -12,8 +13,6 @@ uniform float heights[12];
 
 uniform uint rows = 1u;
 uniform float gap = 0.5;
-uniform float reach = 60.0;
-uniform vec3 viewer = vec3(0.0);
 
 uniform float _vertex_density = 1.0;
 uniform float _vertex_spacing = 1.0;
@@ -34,23 +33,30 @@ ivec3 index_of(vec2 uv) {
 
 float height_at(vec2 cell) { return texelFetch(_height_maps, index_of(cell), 0).r; }
 
-vec3 random(vec2 v) {
-	vec3 p = fract(vec3(v.xyx) * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.xxy + p.yzz) * p.zyx);
+// Three random numbers for a clump. Whole numbers, because the smallest rounding in a
+// position would give a different answer.
+vec3 random(ivec2 id, uint kind) {
+	uvec3 v = uvec3(uint(id.x + 65536), uint(id.y + 65536), kind) * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return vec3(v) / 4294967296.0;
 }
 
 void start() {
-	vec2 cell = vec2(float(uint(INDEX) % rows), float(uint(INDEX) / rows)) - float(rows >> 1u);
-	vec2 spot = cell * gap + EMISSION_TRANSFORM[3].xz;
-	vec3 r = random(spot * 4.0 + 5000.0);
-	vec3 r2 = random(spot * 4.0 + 9000.0);
-	spot += (r.xy - 0.5) * gap * 1.6;
+	ivec2 id_here = ivec2(int(uint(INDEX) % rows), int(uint(INDEX) / rows)) - int(rows >> 1u);
+	id_here += ivec2(round(EMISSION_TRANSFORM[3].xz / gap));
+	vec3 r = random(id_here, 1u);
+	vec3 r2 = random(id_here, 2u);
+	vec2 spot = (vec2(id_here) + (r.xy - 0.5) * 1.6) * gap;
 
 	vec2 uv = spot * _vertex_density;
 	vec2 base = floor(uv), f = fract(uv);
 	ivec3 near = index_of(round(uv));
-	float far = 0.0;
 	bool gone = near.z < 0;
 	float tall = 0.0;
 	if (!gone) {
@@ -59,7 +65,6 @@ void start() {
 		float y = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 		vec3 normal = normalize(vec3(a - b + c - d, 2.0 * _vertex_spacing, a - c + b - d));
 		vec3 place = vec3(spot.x, y, spot.y);
-		far = distance(viewer, place) / reach;
 
 		uint control = floatBitsToUint(texelFetch(_control_maps, near, 0).r);
 		int under = int(control >> 27u & 0x1Fu), over = int(control >> 22u & 0x1Fu);
@@ -69,18 +74,16 @@ void start() {
 
 		// Clearings and thick patches.
 		float patch = 0.5 + 0.25 * sin(spot.x * 0.21 + 1.3 * sin(spot.y * 0.13)) + 0.25 * sin(spot.y * 0.19 + 1.7 * sin(spot.x * 0.11));
-		gone = r2.x > growth[id] * (0.45 + 0.75 * patch) || normal.y < 0.80 || far > 0.72 + 0.28 * r2.y * r2.x / max(growth[id], 0.1);
+		gone = r2.x > growth[id] * (0.45 + 0.75 * patch) || normal.y < 0.80;
 		tall = heights[id] * mix(0.65, 1.25, r2.y) * (0.75 + 0.45 * patch);
-		tall *= 1.0 - 0.45 * smoothstep(0.55, 1.0, far);
-		// Fewer but wider clumps further out look just as full.
-		float wide = tall * mix(1.0, 1.35, smoothstep(0.2, 0.8, far));
 		float turn = r.x * TAU;
-		TRANSFORM[0].xyz = vec3(cos(turn), 0.0, sin(turn)) * wide;
+		TRANSFORM[0].xyz = vec3(cos(turn), 0.0, sin(turn)) * tall;
 		TRANSFORM[1].xyz = normalize(mix(vec3(0.0, 1.0, 0.0), normal, 0.5)) * tall;
-		TRANSFORM[2].xyz = vec3(-sin(turn), 0.0, cos(turn)) * wide;
+		TRANSFORM[2].xyz = vec3(-sin(turn), 0.0, cos(turn)) * tall;
 		TRANSFORM[3].xyz = place;
 		COLOR = vec4(tint.rgb, 1.0);
-		CUSTOM = vec4(pictures[id].x + floor(pow(r2.z, 6.0) * pictures[id].y * 0.999), r.z, 0.0, 0.0);
+		CUSTOM = vec4(pictures[id].x + floor(pow(r2.z, 6.0) * pictures[id].y * 0.999), r.z,
+				min(0.72 + 0.28 * r2.y * r2.x / max(growth[id], 0.1), 1.0), 0.0);
 	}
 	if (gone) {
 		TRANSFORM[0].xyz = vec3(0.0);

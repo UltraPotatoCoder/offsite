@@ -1,10 +1,17 @@
 extends Node3D
 ## Grass, flowers and ferns on the ground close to the camera. The graphics card places
 ## them, so nothing is stored. Based on the particle example that comes with Terrain3D.
+##
+## The ground is divided into fixed squares, with one emitter for each square around the
+## camera. An emitter only moves when its square is out of sight, to one that comes into
+## reach on the other side. So the grass you see never changes.
 
-const CELL := 24.0 # metres per emitter
-const CELLS := 5 # emitters along one side
 const GAP := 0.42 # metres between clumps
+const ROWS := 36 # clumps along one side of a square
+const SQUARE := GAP * ROWS
+const SQUARES := 9 # squares along one side, an odd number
+## Up to here all squares are always there, wherever the camera is in the middle one.
+const REACH := SQUARE * (SQUARES / 2)
 
 ## Per ground texture, in the order of build_textures.gd: how thick it
 ## grows, how tall, and which pictures of the leaf atlas (first, how many).
@@ -26,7 +33,8 @@ const GROWTH: Array[Vector4] = [
 @export var terrain: Terrain3D
 
 var _emitters: Array[GPUParticles3D] = []
-var _place := Vector3.INF
+## Which square of the world each emitter covers.
+var _squares: Array[Vector2i] = []
 var _material := ShaderMaterial.new()
 
 
@@ -40,17 +48,15 @@ func _ready() -> void:
 		heights.append(kind.y)
 		# On grass, a few clumps carry flowers.
 		pictures.append(Vector2(kind.z, 3.0 if kind == GROWTH[0] else 1.0))
-	var rows := int(CELL / GAP)
 	_material.set_shader_parameter("growth", growth)
 	_material.set_shader_parameter("heights", heights)
 	_material.set_shader_parameter("pictures", pictures)
-	_material.set_shader_parameter("rows", rows)
+	_material.set_shader_parameter("rows", ROWS)
 	_material.set_shader_parameter("gap", GAP)
-	_material.set_shader_parameter("reach", CELL * CELLS / 2.0)
 	var mesh := _clump()
-	for i in CELLS * CELLS:
+	for i in SQUARES * SQUARES:
 		var emitter := GPUParticles3D.new()
-		emitter.amount = rows * rows
+		emitter.amount = ROWS * ROWS
 		emitter.lifetime = 600.0
 		emitter.explosiveness = 1.0
 		emitter.fixed_fps = 1
@@ -59,30 +65,35 @@ func _ready() -> void:
 		emitter.process_material = _material
 		emitter.draw_pass_1 = mesh
 		emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		emitter.custom_aabb = AABB(Vector3(-CELL / 2.0 - 1.0, -60.0, -CELL / 2.0 - 1.0), Vector3(CELL + 2.0, 1200.0, CELL + 2.0))
+		emitter.custom_aabb = AABB(Vector3(-SQUARE / 2.0 - 1.0, -60.0, -SQUARE / 2.0 - 1.0), Vector3(SQUARE + 2.0, 1200.0, SQUARE + 2.0))
 		add_child(emitter)
 		_emitters.append(emitter)
+		_squares.append(Vector2i.MAX)
 
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or terrain == null:
 		return
-	if camera.global_position.distance_squared_to(_place) < 9.0:
-		return
-	_place = camera.global_position
-	var ground := terrain.data.get_height(_place)
-	visible = not is_nan(ground) and _place.y - ground < CELL * CELLS / 2.0
+	var place := camera.global_position
+	var ground := terrain.data.get_height(place)
+	visible = not is_nan(ground) and place.y - ground < REACH
 	if not visible:
 		return
-	_update_maps()
-	_material.set_shader_parameter("viewer", _place)
-	var step := GAP * int(CELL / GAP)
-	var middle := (Vector2(_place.x, _place.z) / GAP).round() * GAP
-	for i in _emitters.size():
-		var cell := Vector2(i % CELLS - CELLS / 2, i / CELLS - CELLS / 2)
-		_emitters[i].global_position = Vector3(middle.x + cell.x * step, 0.0, middle.y + cell.y * step)
-		_emitters[i].restart(true)
+	var middle := Vector2i((Vector2(place.x, place.z) / SQUARE).round())
+	var updated := false
+	for x in range(middle.x - SQUARES / 2, middle.x + SQUARES / 2 + 1):
+		for z in range(middle.y - SQUARES / 2, middle.y + SQUARES / 2 + 1):
+			# Squares that stay in reach keep their emitter, because it depends only on x and z.
+			var i := posmod(x, SQUARES) + posmod(z, SQUARES) * SQUARES
+			if _squares[i] == Vector2i(x, z):
+				continue
+			if not updated:
+				_update_maps()
+				updated = true
+			_squares[i] = Vector2i(x, z)
+			_emitters[i].global_position = Vector3(x * SQUARE, 0.0, z * SQUARE)
+			_emitters[i].restart(true)
 
 
 func _update_maps() -> void:
@@ -114,5 +125,6 @@ func _clump() -> ArrayMesh:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://modules/world/grass/grass.gdshader")
 	material.set_shader_parameter("leaves", preload("res://modules/art/foliage/leaves.png"))
+	material.set_shader_parameter("reach", REACH)
 	tool.set_material(material)
 	return tool.commit()
