@@ -19,6 +19,7 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float pick = fract(sin(dot(floor(origin.xz * 4.0), vec2(39.346, 11.135))) * 24634.6345);
 	tint = mix(tint_a, tint_b, pick);
+	VERTEX *= grown_size(origin, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float height = max(place.y - origin.y, 0.0);
 	vec3 push = wind_push(origin.xz, TIME) * sway * pow(height / 8.0, 1.5);

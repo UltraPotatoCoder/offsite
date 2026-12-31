@@ -12,7 +12,10 @@ uniform vec2 pictures[12];
 uniform float heights[12];
 
 uniform uint rows = 1u;
-uniform float gap = 0.5;
+uniform float gap = 0.5; // metres between clumps of the first layer
+uniform int layer = 0;
+uniform int last_layer = 0;
+uniform float reach = 60.0; // how far this layer goes, in metres
 
 uniform float _vertex_density = 1.0;
 uniform float _vertex_spacing = 1.0;
@@ -27,8 +30,8 @@ uniform highp sampler2DArray _color_maps : repeat_disable;
 ivec3 index_of(vec2 uv) {
 	ivec2 cell = ivec2(floor(uv * _region_texel_size)) + (_region_map_size / 2);
 	int inside = int(uint(cell.x | cell.y) < uint(_region_map_size));
-	int layer = _region_map[cell.y * _region_map_size + cell.x] * inside - 1;
-	return ivec3(ivec2(mod(uv, _region_size)), layer);
+	int slice = _region_map[cell.y * _region_map_size + cell.x] * inside - 1;
+	return ivec3(ivec2(mod(uv, _region_size)), slice);
 }
 
 float height_at(vec2 cell) { return texelFetch(_height_maps, index_of(cell), 0).r; }
@@ -47,9 +50,17 @@ vec3 random(ivec2 id, uint kind) {
 	return vec3(v) / 4294967296.0;
 }
 
+// Of every four clumps in a layer, one belongs to the next layer, which goes twice as far.
+// This finds it: from a place in layer "above" to the one in the layer below.
+ivec2 chosen(ivec2 id, int above) {
+	return id * 2 + ivec2(step(0.5, random(id, uint(above) + 10u).xy));
+}
+
 void start() {
 	ivec2 id_here = ivec2(int(uint(INDEX) % rows), int(uint(INDEX) / rows)) - int(rows >> 1u);
-	id_here += ivec2(round(EMISSION_TRANSFORM[3].xz / gap));
+	id_here += ivec2(round(EMISSION_TRANSFORM[3].xz / (gap * float(1 << layer))));
+	bool taken = layer < last_layer && chosen(id_here >> 1, layer + 1) == id_here;
+	for (int above = layer; above > 0; above--) id_here = chosen(id_here, above);
 	vec3 r = random(id_here, 1u);
 	vec3 r2 = random(id_here, 2u);
 	vec2 spot = (vec2(id_here) + (r.xy - 0.5) * 1.6) * gap;
@@ -57,7 +68,7 @@ void start() {
 	vec2 uv = spot * _vertex_density;
 	vec2 base = floor(uv), f = fract(uv);
 	ivec3 near = index_of(round(uv));
-	bool gone = near.z < 0;
+	bool gone = taken || near.z < 0;
 	float tall = 0.0;
 	if (!gone) {
 		float a = height_at(base), b = height_at(base + vec2(1.0, 0.0));
@@ -83,7 +94,7 @@ void start() {
 		TRANSFORM[3].xyz = place;
 		COLOR = vec4(tint.rgb, 1.0);
 		CUSTOM = vec4(pictures[id].x + floor(pow(r2.z, 6.0) * pictures[id].y * 0.999), r.z,
-				min(0.72 + 0.28 * r2.y * r2.x / max(growth[id], 0.1), 1.0), 0.0);
+				reach * mix(0.6, 1.0, random(id_here, 3u).x), float(id));
 	}
 	if (gone) {
 		TRANSFORM[0].xyz = vec3(0.0);

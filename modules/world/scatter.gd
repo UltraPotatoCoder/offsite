@@ -9,8 +9,9 @@ const NEAR_TILE := MapScatter.TILE
 const FAR_TILE := 512.0
 const DETAILED := 85.0 # full models up to here, in metres
 const SIMPLE := 330.0 # simple models up to here, then pictures
-const SMALL_DETAILED := 45.0 # the same for bushes, reeds and flat stones
-const SMALL_SIMPLE := 190.0
+## Bushes, reeds and flat stones have no picture. They grow in over the last part of the
+## simple models' range.
+const SMALL_GROW_IN := 0.35
 const FAR := 4000.0
 const SOLID := 170.0
 ## Frees tiles a little further out than it adds them, so walking along an edge is calm.
@@ -254,11 +255,9 @@ func _show_tile(tile: Dictionary) -> Dictionary:
 			_add(shown, _picture_mesh, group["buffer"], true, box, 0.0, 0.0, false)
 			continue
 		var small := not ScatterTypes.LIST[kind].has("far")
-		var detailed := SMALL_DETAILED if small else DETAILED
-		var simple := SMALL_SIMPLE if small else SIMPLE
 		var reach := box.size.length() / 2.0
-		_add(shown, _models[kind][0], group["buffer"], false, box, 0.0, detailed * 1.1 + reach, true)
-		_add(shown, _models[kind][1], group["buffer"], false, box, maxf(0.0, detailed * 0.9 - reach), simple * 1.1 + reach, not small)
+		_add(shown, _models[kind][0], group["buffer"], false, box, 0.0, DETAILED * 1.1 + reach, true)
+		_add(shown, _models[kind][1], group["buffer"], false, box, maxf(0.0, DETAILED * 0.9 - reach), SIMPLE * 1.1 + reach, not small)
 	return shown
 
 
@@ -290,11 +289,12 @@ func _model(id: int, level: int) -> Mesh:
 	var type := ScatterTypes.LIST[id]
 	var mesh: ArrayMesh = load("res://modules/art/foliage/%s_%d.res" % [type["name"], level]).duplicate()
 	var small := not type.has("far")
-	var detailed := SMALL_DETAILED if small else DETAILED
 	for surface in mesh.get_surface_count():
 		var material: ShaderMaterial = mesh.surface_get_material(surface).duplicate()
-		material.set_shader_parameter("show_from", 0.0 if level == 0 else detailed)
-		material.set_shader_parameter("show_until", detailed if level == 0 else (SMALL_SIMPLE if small else SIMPLE))
+		material.set_shader_parameter("show_from", 0.0 if level == 0 else DETAILED)
+		material.set_shader_parameter("show_until", DETAILED if level == 0 else SIMPLE)
+		if small and level == 1:
+			material.set_shader_parameter("grow_in", SMALL_GROW_IN)
 		mesh.surface_set_material(surface, material)
 	return mesh
 
