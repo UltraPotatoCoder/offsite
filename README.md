@@ -16,7 +16,7 @@ The step-by-step plan and progress are in the [game creation plan](https://claud
 - **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
 - **F6** plays the scene that is open, such as `modules/world/test/terrain_test.tscn`.
 
-WASD moves, the mouse looks around, Space jumps, Esc opens the menu and F1 opens the test menu.
+WASD moves, the mouse looks around, Space jumps, E gets on and off a motorcycle, V switches between third and first person, Esc opens the menu and F1 opens the test menu.
 
 ## Modules
 
@@ -51,7 +51,7 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 
 ## Checks
 
-`tests/run_all.sh` runs the automatic checks, including a real four-player session without windows. It needs `godot` on the path, or `GODOT=/path/to/godot`.
+`tests/run_all.sh` runs the automatic checks, including riding, falling and real co-op sessions without windows. It needs `godot` on the path, or `GODOT=/path/to/godot`.
 
 ## Add-ons
 

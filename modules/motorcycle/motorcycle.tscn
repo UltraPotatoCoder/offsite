@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/motorcycle/motorcycle.gd" id="1"]
+[ext_resource type="Resource" path="res://modules/motorcycle/data/rally_bike.tres" id="2"]
+[ext_resource type="PackedScene" path="res://modules/motorcycle/models/rally_bike.glb" id="3"]
+
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.28
+height = 1.9
+
+[sub_resource type="SphereShape3D" id="reach"]
+radius = 2.0
+
+[sub_resource type="SceneReplicationConfig" id="host_replication"]
+properties/0/path = NodePath(".:rider_id")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+
+[sub_resource type="SceneReplicationConfig" id="ride_replication"]
+properties/0/path = NodePath(".:net_position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:net_pose")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:net_velocity")
+properties/2/spawn = true
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:net_wheels")
+properties/3/spawn = true
+properties/3/replication_mode = 1
+
+[node name="Motorcycle" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 7
+motion_mode = 1
+wall_min_slide_angle = 0.0
+script = ExtResource("1")
+data = ExtResource("2")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.68, 0)
+shape = SubResource("shape")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Model" parent="Visual" instance=ExtResource("3")]
+
+[node name="Seat" type="Marker3D" parent="Visual"]
+
+[node name="Reach" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Shape" type="CollisionShape3D" parent="Reach"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("reach")
+
+[node name="Prompt" type="Label3D" parent="."]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+pixel_size = 0.0007
+billboard = 1
+no_depth_test = true
+fixed_size = true
+text = "E  Ride"
+font_size = 56
+outline_size = 14
+
+[node name="HostSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("host_replication")
+
+[node name="RideSync" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.03
+replication_config = SubResource("ride_replication")
