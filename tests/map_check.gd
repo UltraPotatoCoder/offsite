@@ -54,6 +54,7 @@ func _run() -> void:
 		var ground := maxf(world.ground_height(player.position), 0.0) + FLY_ABOVE
 		player.position.y = lerpf(player.position.y, ground, 1.0 - exp(-2.0 * delta))
 	var average := frames / ((before - started) / 1000000.0)
+	print("picture size: %s" % get_viewport().get_texture().get_size())
 	print("edge to edge: %d frames per second on average, longest frame %.0f ms" % [average, worst * 1000.0])
 	if worst > FREEZE_SECONDS:
 		_problems.append("froze for %.2f s in flight" % worst)

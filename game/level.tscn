@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://modules/climate/climate.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://modules/world/world.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://modules/places/places.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://modules/motorcycle/motorcycle.tscn" id="5"]
 
 [node name="Level" type="Node3D"]
 script = ExtResource("1")
@@ -29,7 +30,10 @@ transform = Transform3D(-0.0871557, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, -0.087
 transform = Transform3D(-0.0871557, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, -0.0871557, -93.6, 0, 486.2)
 
 [node name="BikeSpot" type="Marker3D" parent="."]
-transform = Transform3D(-0.0871557, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, -0.0871557, -90, 0, 480)
+transform = Transform3D(0.8386706, 0, 0.544639, 0, 1, 0, -0.544639, 0, 0.8386706, -101.2, 0, 483.2)
+
+[node name="Motorcycle" parent="." instance=ExtResource("5")]
+transform = Transform3D(0.8386706, 0, 0.544639, 0, 1, 0, -0.544639, 0, 0.8386706, -101.2, 0, 483.2)
 
 [node name="Players" type="Node3D" parent="."]
 

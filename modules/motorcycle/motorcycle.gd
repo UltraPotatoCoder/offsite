@@ -1,0 +1,534 @@
+class_name Motorcycle
+extends CharacterBody3D
+## A motorcycle anyone can get on. Drop motorcycle.tscn into a level and it rides.
+##
+## The rider's PC moves the bike and sends the result to the others. The host only
+## decides who is riding. A parked bike does not move, so it needs no ground around it.
+##
+## The bike's origin is on the ground, halfway between the wheels, and it faces -Z.
+
+const GROUP := &"motorcycles"
+const GROUND_LAYER := 1
+## Getting off is only possible below this speed, in m/s.
+const GET_OFF_SPEED := 4.0
+const STEERING_SPEED := 4.0
+const MAX_PITCH := 1.15
+const MAX_LEAN := 0.75
+const LYING_LEAN := 1.2
+const MAX_BAR_ANGLE := 0.5
+## Kerbs higher than this stop the bike instead of lifting the wheel.
+const MAX_KERB := 0.45
+const LOST_AFTER_SECONDS := 6.0
+## Squared distance of the bike's weight from its middle, which sets how fast it pitches.
+const PITCH_INERTIA := 0.36
+
+@export var data: BikeData
+
+## Peer id of the rider, 0 when parked. Decided by the host.
+@export var rider_id := 0:
+	set(value):
+		if value != rider_id:
+			var before := rider_id
+			rider_id = value
+			if is_node_ready():
+				_on_rider_changed(before)
+
+# What the rider's PC sends to the others.
+@export var net_position := Vector3.ZERO
+## Pitch, yaw, steering, lean.
+@export var net_pose := Vector4.ZERO
+@export var net_velocity := Vector3.ZERO
+## How far the front and rear wheel are pushed up.
+@export var net_wheels := Vector2.ZERO
+
+var steering := 0.0
+var lean := 0.0
+
+var _yaw := 0.0
+var _pitch := 0.0
+var _pitch_speed := 0.0
+var _needs_ground := true
+var _seconds_in_air := 0.0
+var _last_safe := Transform3D.IDENTITY
+var _previous := Transform3D.IDENTITY
+var _front: Wheel
+var _rear: Wheel
+## Set between a crash and the host taking the bike back.
+var _crashed := false
+var _landing_hit := 0.0
+## Left hand, right hand, left foot, right foot.
+var _holds: Array[Node3D] = []
+
+@onready var _visual: Node3D = $Visual
+@onready var _model: Node3D = $Visual/Model
+@onready var _bars: Node3D = _part("Steering")
+@onready var _bars_rest := _bars.basis
+@onready var _seat: Node3D = $Visual/Seat
+@onready var _reach: Area3D = $Reach
+@onready var _prompt: Label3D = $Prompt
+@onready var _ride_sync: MultiplayerSynchronizer = $RideSync
+
+
+class Wheel:
+	var hub: Vector3
+	## The node that moves with the suspension, and the one that spins.
+	var arm: Node3D
+	var arm_rest: Transform3D
+	var tyre: Node3D
+	var push := 0.0
+	var touches := false
+	var normal := Vector3.UP
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	_front = _make_wheel("ForkLower", "FrontWheel")
+	_rear = _make_wheel("Swingarm", "RearWheel")
+	_seat.position = data.seat_position
+	for hold: Array in [[_bars, data.grip_position], [_visual, data.peg_position]]:
+		for side: float in [-1.0, 1.0]:
+			var marker := Marker3D.new()
+			hold[0].add_child(marker)
+			marker.global_position = _visual.to_global(hold[1] * Vector3(side, 1.0, 1.0))
+			_holds.append(marker)
+
+	# Drawn between physics steps, so it stays smooth on any monitor.
+	_visual.top_level = true
+	_set_place(global_transform)
+
+	Events.riders_requested.connect(_announce_rider)
+	Events.player_left.connect(_on_player_left)
+	if get_tree().get_first_node_in_group(GROUP) == self:
+		TestMenu.add_button(self, "Motorcycle", "Bring a bike to me", _bring_nearest)
+	_on_rider_changed(0)
+
+
+func is_ridden_by_me() -> bool:
+	return rider_id != 0 and rider_id == multiplayer.get_unique_id()
+
+
+## Forward speed in m/s, negative when rolling back. Works on every PC.
+func get_speed() -> float:
+	return (velocity if _is_mine() else net_velocity).dot(-global_basis.z)
+
+
+func is_on_ground() -> bool:
+	return _front.touches or _rear.touches
+
+
+## Moves the bike, for example to jump to another biome. Call it on the rider's PC,
+## or on the host when it is parked. It waits in place until there is ground below.
+func place_at(place: Transform3D) -> void:
+	_set_place(place)
+
+
+## Moves the bike one physics step. [param throttle] and [param steer] go from -1 to 1,
+## where a negative throttle brakes and then rolls back.
+func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
+	_previous = global_transform
+	if _crashed:
+		return
+	if _needs_ground:
+		_needs_ground = not _put_on_ground()
+		_send()
+		return
+
+	_landing_hit = 0.0
+	var gravity := get_gravity().length()
+	velocity += get_gravity() * delta
+	_touch_ground(_front, gravity, delta)
+	_touch_ground(_rear, gravity, delta)
+	steering = move_toward(steering, steer, STEERING_SPEED * delta)
+
+	var turning := 0.0
+	if is_on_ground():
+		var normal := (_front.normal + _rear.normal).normalized()
+		var hold := data.grip * gravity * maxf(normal.y, 0.0)
+		_push_along(throttle, skid, hold, delta)
+		turning = _turn(skid, hold, delta)
+	else:
+		# The nose slowly follows the direction of travel.
+		var flat := Vector2(velocity.x, velocity.z).length()
+		var target := clampf(atan2(velocity.y, maxf(flat, 5.0)), -0.5, 0.5)
+		_pitch_speed = lerpf(_pitch_speed, (target - _pitch) * 1.5, 1.0 - exp(-3.0 * delta))
+	lean = lerpf(lean, clampf(turning / gravity, -MAX_LEAN, MAX_LEAN), 1.0 - exp(-7.0 * delta))
+
+	_pitch = clampf(_pitch + _pitch_speed * delta, -MAX_PITCH, MAX_PITCH)
+	if absf(_pitch) == MAX_PITCH:
+		_pitch_speed = 0.0
+	_apply_rotation()
+	var before := velocity
+	move_and_slide()
+	# This movement mode stops at walls but leaves the speed as it was.
+	for i in get_slide_collision_count():
+		var normal := get_slide_collision(i).get_normal()
+		velocity -= normal * minf(velocity.dot(normal), 0.0)
+	var hit := (before - velocity).length()
+	if hit > data.crash_speed or _landing_hit > data.landing_speed:
+		_crash(before, maxf(hit, _landing_hit))
+		return
+	_come_back_when_lost(delta)
+	_send()
+
+
+func _physics_process(delta: float) -> void:
+	if is_ridden_by_me():
+		var steer := 0.0
+		var throttle := 0.0
+		var skid := false
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			steer = Input.get_axis("move_left", "move_right")
+			throttle = Input.get_axis("move_back", "move_forward")
+			skid = Input.is_action_pressed("jump")
+		drive(throttle, steer, skid, delta)
+	elif _is_mine() and _needs_ground:
+		_needs_ground = not _put_on_ground()
+		_previous = global_transform
+		_send()
+
+
+func _process(delta: float) -> void:
+	if _is_mine():
+		var part := Engine.get_physics_interpolation_fraction() if is_ridden_by_me() else 1.0
+		_visual.global_transform = _previous.interpolate_with(global_transform, part)
+	else:
+		var follow := 1.0 - exp(-14.0 * delta)
+		if position.distance_squared_to(net_position) > 100.0:
+			follow = 1.0
+		position = position.lerp(net_position + net_velocity * 0.05, follow)
+		_pitch = lerp_angle(_pitch, net_pose.x, follow)
+		_yaw = lerp_angle(_yaw, net_pose.y, follow)
+		steering = lerpf(steering, net_pose.z, follow)
+		lean = lerpf(lean, net_pose.w, follow)
+		_front.push = lerpf(_front.push, net_wheels.x, follow)
+		_rear.push = lerpf(_rear.push, net_wheels.y, follow)
+		_apply_rotation()
+		_visual.global_transform = global_transform
+	_visual.rotate_object_local(Vector3.BACK, -lean)
+	_move_parts(delta)
+	_prompt.visible = rider_id == 0 and _is_closest_to_me()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("interact"):
+		return
+	if is_ridden_by_me():
+		if is_on_ground() and velocity.length() < GET_OFF_SPEED:
+			_ask_to_get_off.rpc_id(1, net_position, net_pose)
+			get_viewport().set_input_as_handled()
+	elif rider_id == 0 and _is_closest_to_me():
+		ask_to_ride()
+		get_viewport().set_input_as_handled()
+
+
+## Asks the host for the bike. rider_id changes when it says yes.
+func ask_to_ride() -> void:
+	_ask_to_ride.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_ride() -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	var riding := get_tree().get_nodes_in_group(GROUP).any(
+			func(bike: Motorcycle) -> bool: return bike.rider_id == peer_id)
+	if multiplayer.is_server() and rider_id == 0 and not riding:
+		rider_id = peer_id
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_get_off(last_position: Vector3, last_pose: Vector4) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != rider_id:
+		return
+	net_position = last_position
+	net_pose = last_pose
+	rider_id = 0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_move(place: Transform3D) -> void:
+	if multiplayer.is_server() and rider_id == 0 and OS.is_debug_build():
+		_set_place(place)
+
+
+func _on_player_left(peer_id: int) -> void:
+	if multiplayer.is_server() and rider_id == peer_id:
+		rider_id = 0
+
+
+## The PC that decides where the bike is: the rider's, or the host's when parked.
+func _is_mine() -> bool:
+	return is_ridden_by_me() or (rider_id == 0 and multiplayer.is_server())
+
+
+func _on_rider_changed(before: int) -> void:
+	var me := multiplayer.get_unique_id()
+	_ride_sync.set_multiplayer_authority(rider_id if rider_id != 0 else 1)
+	_crashed = false
+	if before != 0:
+		if before != me:
+			_go_to_sent_place()
+		velocity = Vector3.ZERO
+		net_velocity = Vector3.ZERO
+		_pitch_speed = 0.0
+		# It stays on its side after a crash, and stands up otherwise.
+		lean = net_pose.w if absf(net_pose.w) > MAX_LEAN else 0.0
+		net_pose.w = lean
+		_previous = global_transform
+		Events.ride_ended.emit(before, _find_exit() if before == me else global_transform)
+	if rider_id == me:
+		_go_to_sent_place()
+		_previous = global_transform
+		# The ground may only exist on this PC, so check it again here.
+		_needs_ground = true
+	_part("Kickstand").visible = rider_id == 0 and absf(lean) < MAX_LEAN
+	_announce_rider()
+
+
+func _announce_rider() -> void:
+	if rider_id != 0:
+		Events.ride_started.emit(rider_id, _seat, _holds)
+
+
+# --- Riding -------------------------------------------------------------------------
+
+## Pushes the body up where a wheel touches the ground, like a spring.
+func _touch_ground(wheel: Wheel, gravity: float, delta: float) -> void:
+	var up := global_basis.y
+	var hub := to_global(wheel.hub)
+	var radius := wheel.hub.y
+	var highest := -INF
+	# Three rays along the tyre, so it rolls over edges like a round wheel.
+	for along: float in [-0.6, 0.0, 0.6]:
+		var start := hub - global_basis.z * along * radius
+		var hit := _ray(start + Vector3.UP * 0.9, start + Vector3.DOWN * (radius + 0.6))
+		if hit.is_empty():
+			continue
+		var needed: float = hit.position.y + radius * sqrt(1.0 - along * along) - start.y
+		if needed > MAX_KERB and hit.normal.y > 0.9:
+			continue
+		if needed > highest:
+			highest = needed
+			wheel.normal = hit.normal
+
+	var push := highest * up.y
+	if push < -data.droop_travel:
+		wheel.touches = false
+		wheel.push = -data.droop_travel
+		wheel.normal = Vector3.UP
+		return
+	var push_speed := clampf((push - wheel.push) / delta, -4.0, 4.0)
+	wheel.touches = true
+	wheel.push = minf(push, data.bump_travel)
+
+	var force := maxf(gravity * 0.5 * (1.0 + push / data.droop_travel) + 4.5 * push_speed, 0.0)
+	force = minf(force, gravity * 4.0)
+	var side := -signf(wheel.hub.z)
+	velocity += up * force * delta
+	_pitch_speed += side * force * absf(wheel.hub.z) / PITCH_INERTIA * delta
+
+	# Out of travel: move the bike out of the ground and take the hit.
+	var too_far := push - data.bump_travel
+	if too_far > 0.0:
+		global_position += up * too_far * 0.5
+		_pitch += side * too_far * 0.5 / absf(wheel.hub.z)
+		var into := velocity.dot(wheel.normal)
+		_landing_hit = maxf(_landing_hit, -into)
+		if into < 0.0:
+			velocity -= wheel.normal * into * 0.5
+
+
+## Engine, brakes and rolling, along the direction the bike points.
+func _push_along(throttle: float, skid: bool, hold: float, delta: float) -> void:
+	var forward := -global_basis.z
+	var speed := velocity.dot(forward)
+	var wanted := 0.0
+	if throttle > 0.0 and speed > -0.5:
+		if _rear.touches:
+			wanted = throttle * data.acceleration * (1.0 - pow(clampf(speed / data.top_speed, 0.0, 1.0), 2.0))
+	elif throttle < 0.0 and speed < 0.5:
+		wanted = 4.0 * throttle if speed > -data.reverse_speed else 0.0
+	elif throttle != 0.0:
+		wanted = -signf(speed) * minf(absf(throttle) * data.braking, absf(speed) / delta)
+	elif absf(speed) < 0.6:
+		wanted = -speed / delta
+	else:
+		wanted = -signf(speed) * (0.6 + 0.03 * absf(speed))
+	if skid:
+		wanted = -signf(speed) * minf(7.0, absf(speed) / delta)
+	velocity += forward * clampf(wanted, -hold, hold) * delta
+
+
+## Turns the bike and keeps it from sliding sideways. Returns the sideways push in m/s².
+func _turn(skid: bool, hold: float, delta: float) -> float:
+	var speed := velocity.dot(-global_basis.z)
+	var fast := maxf(absf(speed), 0.01)
+	var turn_speed := minf(fast / data.turning_radius, hold * 0.85 / fast) * signf(speed) * steering
+	if skid:
+		turn_speed *= 1.6
+	_yaw -= turn_speed * delta
+	_apply_rotation()
+	var sideways := velocity.dot(global_basis.x)
+	var stop := (0.35 if skid else 1.3) * hold * delta
+	velocity -= global_basis.x * clampf(sideways, -stop, stop)
+	return turn_speed * speed
+
+
+func _apply_rotation() -> void:
+	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
+
+
+## Throws the rider off and leaves the bike on its side.
+func _crash(speed: Vector3, impact: float) -> void:
+	_crashed = true
+	_put_on_ground()
+	velocity = Vector3.ZERO
+	steering = 0.0
+	lean = LYING_LEAN if lean >= 0.0 else -LYING_LEAN
+	_send()
+	Events.rider_thrown.emit(rider_id, speed.limit_length(14.0) * 0.6 + Vector3.UP * 2.5, impact)
+	_ask_to_get_off.rpc_id(1, net_position, net_pose)
+
+
+func _come_back_when_lost(delta: float) -> void:
+	if _front.touches and _rear.touches:
+		_last_safe = global_transform
+	_seconds_in_air = 0.0 if is_on_ground() or get_slide_collision_count() > 0 else _seconds_in_air + delta
+	if _seconds_in_air > LOST_AFTER_SECONDS:
+		place_at(_last_safe)
+
+
+# --- Placing ------------------------------------------------------------------------
+
+func _set_place(place: Transform3D) -> void:
+	global_position = place.origin
+	_yaw = place.basis.get_euler().y
+	_pitch = 0.0
+	_pitch_speed = 0.0
+	lean = 0.0
+	velocity = Vector3.ZERO
+	_seconds_in_air = 0.0
+	_needs_ground = true
+	_apply_rotation()
+	_previous = global_transform
+	_last_safe = global_transform
+	_send()
+
+
+func _go_to_sent_place() -> void:
+	position = net_position
+	_pitch = net_pose.x
+	_yaw = net_pose.y
+	_apply_rotation()
+
+
+## Stands the bike on the ground below, or above if it starts underground.
+func _put_on_ground() -> bool:
+	var forward := Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	for reach: float in [1.5, 300.0]:
+		var front := _ground_at(global_position - forward * _front.hub.z, reach)
+		var rear := _ground_at(global_position - forward * _rear.hub.z, reach)
+		if front.is_empty() or rear.is_empty():
+			continue
+		var middle: Vector3 = (front.position + rear.position) / 2.0
+		var rise: float = front.position.y - rear.position.y
+		global_position.y = middle.y
+		_pitch = clampf(atan2(rise, _rear.hub.z - _front.hub.z), -MAX_PITCH, MAX_PITCH)
+		_front.push = 0.0
+		_rear.push = 0.0
+		_apply_rotation()
+		_previous = global_transform
+		return true
+	return false
+
+
+func _ground_at(place: Vector3, above: float) -> Dictionary:
+	return _ray(place + Vector3.UP * above, place + Vector3.DOWN * 300.0)
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, to, GROUND_LAYER))
+
+
+## A free spot to stand next to the bike: left, right, then behind.
+func _find_exit() -> Transform3D:
+	var turn := Basis(Vector3.UP, _yaw)
+	var body := CapsuleShape3D.new()
+	body.radius = 0.35
+	body.height = 1.6
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	for offset: Vector3 in [Vector3(-0.95, 0, 0.1), Vector3(0.95, 0, 0.1), Vector3(0, 0, 1.9)]:
+		var spot := global_position + turn * offset
+		var ground := _ray(spot + Vector3.UP * 1.5, spot + Vector3.DOWN * 2.0)
+		if ground.is_empty():
+			continue
+		query.transform.origin = ground.position + Vector3.UP * 1.1
+		if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			return Transform3D(turn, ground.position + Vector3.UP * 0.05)
+	return Transform3D(turn, global_position + Vector3.UP * 1.3)
+
+
+func _is_closest_to_me() -> bool:
+	var distance := _distance_to_me()
+	return distance < INF and not get_tree().get_nodes_in_group(GROUP).any(
+			func(bike: Motorcycle) -> bool: return bike.rider_id == 0 and bike._distance_to_me() < distance)
+
+
+func _distance_to_me() -> float:
+	for body in _reach.get_overlapping_bodies():
+		if body.is_multiplayer_authority():
+			return global_position.distance_to(body.global_position)
+	return INF
+
+
+func _bring_nearest() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var bikes := get_tree().get_nodes_in_group(GROUP).filter(
+			func(bike: Motorcycle) -> bool: return bike.rider_id == 0)
+	if camera == null or bikes.is_empty():
+		return
+	var eye := camera.global_position
+	bikes.sort_custom(func(a: Motorcycle, b: Motorcycle) -> bool:
+		return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+	var turn := Basis(Vector3.UP, camera.global_rotation.y)
+	var spot := eye + turn * Vector3(0.0, 0.0, -8.0)
+	var ground := _ground_at(spot, 3.0)
+	if not ground.is_empty():
+		spot = ground.position
+	bikes[0]._ask_to_move.rpc_id(1, Transform3D(turn.rotated(Vector3.UP, PI / 2.0), spot))
+
+
+# --- Looks --------------------------------------------------------------------------
+
+func _send() -> void:
+	net_position = position
+	net_pose = Vector4(_pitch, _yaw, steering, lean)
+	net_velocity = velocity
+	net_wheels = Vector2(_front.push, _rear.push)
+
+
+func _move_parts(delta: float) -> void:
+	var speed := get_speed()
+	# The bars turn less at speed, because the bike leans instead.
+	var angle := steering * MAX_BAR_ANGLE / (1.0 + absf(speed) * 0.25)
+	_bars.basis = _bars_rest * Basis(Vector3.UP, -angle)
+	_front.arm.position = _front.arm_rest.origin + Vector3.UP * _front.push
+	_rear.arm.basis = _rear.arm_rest.basis * Basis(Vector3.RIGHT, _rear.push / 0.6)
+	for wheel: Wheel in [_front, _rear]:
+		wheel.tyre.rotate_object_local(Vector3.RIGHT, -speed / wheel.hub.y * delta)
+
+
+func _make_wheel(arm: String, tyre: String) -> Wheel:
+	var wheel := Wheel.new()
+	wheel.arm = _part(arm)
+	wheel.arm_rest = wheel.arm.transform
+	wheel.tyre = _part(tyre)
+	wheel.hub = to_local(wheel.tyre.global_position)
+	return wheel
+
+
+func _part(part_name: String) -> Node3D:
+	return _model.find_child(part_name)

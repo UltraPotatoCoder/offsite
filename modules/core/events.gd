@@ -20,4 +20,19 @@ signal session_ended(reason: String)
 signal player_joined(peer_id: int)
 signal player_left(peer_id: int)
 
+# Riding, sent by the motorcycle module on every PC.
+## A player got on and sits at [param seat]. [param holds] is where the left hand, right
+## hand, left foot and right foot go.
+signal ride_started(peer_id: int, seat: Node3D, holds: Array[Node3D])
+## A player got off, and stands at [param exit].
+signal ride_ended(peer_id: int, exit: Transform3D)
+## Sent by a player who just appeared. Every ridden bike answers with ride_started.
+signal riders_requested
+## A crash threw the rider off. Sent only on the rider's PC, just before ride_ended.
+## [param impact] is how fast they hit something, in m/s.
+signal rider_thrown(peer_id: int, speed: Vector3, impact: float)
+
+# Health, sent by the player module about the player on this PC.
+signal health_changed(health: float, max_health: float)
+
 @warning_ignore_restore("unused_signal")

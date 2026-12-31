@@ -11,6 +11,8 @@ const STEP := 4.0
 const PIER_EVERY := 24.0
 const CONCRETE := Color("8d897d")
 const DARK := Color("6f6e67")
+## Matches the cracked road on the ground.
+const ROAD := Color("55564f")
 const RUST := Color("8a4630")
 
 var _terrain: Terrain3D
@@ -128,7 +130,7 @@ func _piece(kit: Kit, a: Vector3, b: Vector3, side_a: Vector3, side_b: Vector3, 
 	var right_a := a + side_a * HALF_WIDE
 	var left_b := b - side_b * HALF_WIDE
 	var right_b := b + side_b * HALF_WIDE
-	kit.quad("concrete", left_a, left_b, right_b, right_a, DARK)
+	kit.quad("concrete", left_a, left_b, right_b, right_a, ROAD)
 	faces.append_array([left_a, left_b, right_b, left_a, right_b, right_a])
 	var down := Vector3.DOWN * 0.7
 	kit.quad("concrete", left_a + down, right_a + down, right_b + down, left_b + down, DARK.darkened(0.2))

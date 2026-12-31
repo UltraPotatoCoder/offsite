@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/motorcycle/test/bike_test.gd" id="1"]
+[ext_resource type="PackedScene" path="res://modules/motorcycle/motorcycle.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://modules/player/capsule_player.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://modules/ui/health_bar.tscn" id="4"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
+sky_top_color = Color(0.24, 0.47, 0.78, 1)
+sky_horizon_color = Color(0.74, 0.82, 0.88, 1)
+ground_horizon_color = Color(0.74, 0.82, 0.88, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+tonemap_mode = 2
+ssao_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="ground"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="concrete"]
+albedo_color = Color(0.5, 0.5, 0.47, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Ramp_mesh"]
+material = SubResource("concrete")
+size = Vector3(4, 0.4, 9)
+
+[sub_resource type="BoxShape3D" id="Ramp_shape"]
+size = Vector3(4, 0.4, 9)
+
+[sub_resource type="BoxMesh" id="Kerb_mesh"]
+material = SubResource("concrete")
+size = Vector3(6, 0.25, 6)
+
+[sub_resource type="BoxShape3D" id="Kerb_shape"]
+size = Vector3(6, 0.25, 6)
+
+[sub_resource type="BoxMesh" id="Wall_mesh"]
+material = SubResource("concrete")
+size = Vector3(8, 3, 0.6)
+
+[sub_resource type="BoxShape3D" id="Wall_shape"]
+size = Vector3(8, 3, 0.6)
+
+[node name="BikeTest" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.7071068, -0.5, 0.5, 0, 0.7071068, 0.7071068, -0.7071068, -0.5, 0.5, 0, 10, 0)
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 1.3
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+material_override = SubResource("ground")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+
+[node name="Ramp" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.951057, -0.309017, 0, 0.309017, 0.951057, 14, 1.15, -6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ramp"]
+mesh = SubResource("Ramp_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Ramp"]
+shape = SubResource("Ramp_shape")
+
+[node name="Kerb" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0.125, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Kerb"]
+mesh = SubResource("Kerb_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Kerb"]
+shape = SubResource("Kerb_shape")
+
+[node name="Wall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1.5, 16)
+
+[node name="Mesh" type="MeshInstance3D" parent="Wall"]
+mesh = SubResource("Wall_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Wall"]
+shape = SubResource("Wall_shape")
+
+[node name="HealthBar" parent="." instance=ExtResource("4")]
+
+[node name="Motorcycle" parent="." instance=ExtResource("2")]
+
+[node name="Player" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.1, 1)

@@ -79,7 +79,7 @@ const SPOTS: Array[Dictionary] = [
 	# The hill where players start, looking west over the river to the city.
 	{ "kind": Spot.RAISE, "at": Vector2(-60, 480), "reach": 125.0, "height": 19.0 },
 	# Room for the bike.
-	{ "kind": Spot.CLEAR, "at": Vector2(-88, 478), "reach": 14.0 },
+	{ "kind": Spot.CLEAR, "at": Vector2(-96, 482), "reach": 16.0 },
 	# Opens the view from there to the city.
 	{ "kind": Spot.LOWER, "at": Vector2(-760, 640), "to": Vector2(-1420, 930), "reach": 420.0, "height": 34.0 },
 	{ "kind": Spot.CLEAR, "at": Vector2(-50, 480), "to": Vector2(-210, 500), "reach": 42.0 },

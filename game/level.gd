@@ -31,6 +31,7 @@ var _held_for := 0.0
 var _held_at := Vector3.ZERO
 
 @onready var _world: World = $World
+@onready var _bike: Motorcycle = $Motorcycle
 @onready var _players: Node3D = $Players
 @onready var _spawner: MultiplayerSpawner = $PlayerSpawner
 @onready var _spawn_points: Array[Node] = $SpawnPoints.get_children()
@@ -38,6 +39,9 @@ var _held_at := Vector3.ZERO
 
 func _ready() -> void:
 	_spawner.spawn_function = _create_player
+	var spot: Transform3D = $BikeSpot.transform
+	spot.origin.y = _world.ground_height(spot.origin)
+	_bike.place_at(spot)
 	Events.session_started.connect(_on_session_started)
 	Events.player_joined.connect(_on_player_joined)
 	Events.player_left.connect(_on_player_left)
@@ -48,7 +52,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var player := _own_player()
-	if player == null:
+	# Bikes and falling bodies find their own way back to the ground.
+	if player == null or player.is_down or _own_bike() != null:
+		_held_for = 0.0
 		return
 	if _held_for > 0.0 and not player.flying:
 		_held_for -= delta
@@ -99,6 +105,14 @@ func _own_player() -> CapsulePlayer:
 	return _players.get_node_or_null(str(multiplayer.get_unique_id()))
 
 
+## The bike this player is riding, or null.
+func _own_bike() -> Motorcycle:
+	for bike: Motorcycle in get_tree().get_nodes_in_group(Motorcycle.GROUP):
+		if bike.is_ridden_by_me():
+			return bike
+	return null
+
+
 func _free_slot() -> int:
 	var used := _players.get_children().map(func(player: CapsulePlayer) -> int: return player.slot)
 	for slot in _spawn_points.size():
@@ -112,6 +126,11 @@ func _jump(to: Vector3) -> void:
 	# Side by side, so that players who jump to the same place do not land on each other.
 	var place := Vector3(to.x, 0.0, to.y) + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(to.z)) * player.slot * 1.5
 	place.y = maxf(_world.ground_height(place), World.SEA_LEVEL if player.flying else -INF) + 0.1
+	var bike := _own_bike()
+	if bike != null:
+		bike.place_at(Transform3D(Basis(Vector3.UP, deg_to_rad(to.z)), place))
+		return
+	player.is_down = false
 	player.look_towards(deg_to_rad(to.z))
 	player.position = place
 	_hold(place)

@@ -16,7 +16,7 @@ The step-by-step plan and progress are in the [game creation plan](https://claud
 - **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
 - **F6** plays the scene that is open, such as `modules/world/test/world_test.tscn`.
 
-WASD moves, the mouse looks around, Space jumps, Esc opens the menu and F1 opens the test menu.
+WASD moves, the mouse looks around, Space jumps, E gets on and off a motorcycle, V switches between third and first person, Esc opens the menu and F1 opens the test menu.
 
 To look around the map quickly, press **F** to fly: Space goes up, Ctrl down, and Shift is very fast. The test menu jumps to every biome and corner, and has a slider for the time of day.
 
@@ -53,7 +53,7 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 
 ## Checks
 
-`tests/run_all.sh` runs the automatic checks, including a real four-player session without windows. It needs `godot` on the path, or `GODOT=/path/to/godot`.
+`tests/run_all.sh` runs the automatic checks, including riding, falling and real co-op sessions without windows. It needs `godot` on the path, or `GODOT=/path/to/godot`.
 
 `tests/map_check.tscn` needs a graphics card, so run it by itself after changing the map. It flies from edge to edge, visits every biome and corner, and fails if anything freezes, a river is blocked, or a place runs below 60 frames per second:
 
@@ -63,7 +63,7 @@ godot --path . --resolution 1920x1080 res://tests/map_check.tscn
 
 ## Make a Windows build
 
-In Godot, choose **Project > Export > Windows > Export Project**. It goes into `build/windows`, which is not stored in GitHub. Terrain3D prints one error about `get_version` while exporting from the command line. It does no harm.
+In Godot, choose **Project > Export > Windows > Export Project**. It goes into `build/windows`, which is not stored in GitHub. The game starts on the menu there. `OffSite.exe -- --play` skips it, like F5 does. Terrain3D prints one error about `get_version` while exporting from the command line. It does no harm.
 
 ## Add-ons
 
