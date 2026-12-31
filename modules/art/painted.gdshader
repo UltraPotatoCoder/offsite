@@ -25,6 +25,7 @@ void vertex() {
 	// A different part of the marks for every copy.
 	spot = VERTEX * scale + fract(MODEL_MATRIX[3].xyz * 0.137) * 31.0;
 	side = NORMAL;
+	VERTEX *= grown_size(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	if (out_of_range(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz)) VERTEX = vec3(0.0 / 0.0);
 }
 
