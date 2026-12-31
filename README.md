@@ -16,7 +16,7 @@ The step-by-step plan and progress are in the [game creation plan](https://claud
 - **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
 - **F6** plays the scene that is open, such as `modules/world/test/world_test.tscn`.
 
-WASD moves, the mouse looks around, Space jumps, E gets on and off a motorcycle, V switches between third and first person, Esc opens the menu and F1 opens the test menu.
+WASD moves, the mouse looks around, Space jumps, E gets on and off a motorcycle, V steps through three camera distances and first person, Esc opens the menu and F1 opens the test menu.
 
 To look around the map quickly, press **F** to fly: Space goes up, Ctrl down, and Shift is very fast. The test menu jumps to every biome and corner, and has a slider for the time of day.
 

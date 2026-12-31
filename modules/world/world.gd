@@ -32,6 +32,11 @@ func ground_height(place: Vector3) -> float:
 	return -34.0 if is_nan(height) else height
 
 
+## The surface of the river or sea at a position. It is dry where the ground is higher.
+func water_height(place: Vector3) -> float:
+	return $Water.height_at(place)
+
+
 ## The body whose surroundings get solid ground. Normally this PC's own player. Until
 ## this is called it is the camera.
 func set_solid_around(body: Node3D) -> void:

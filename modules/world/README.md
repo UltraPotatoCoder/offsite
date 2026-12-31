@@ -10,7 +10,7 @@ The map is 16 x 16 km, with its middle at 0, 0 and the sea at height 0. North is
 
 | File | What it does |
 | --- | --- |
-| `world.gd` | What other parts of the game use: `ground_height(place)`, `set_solid_around(body)` and `is_settled()`. |
+| `world.gd` | What other parts of the game use: `ground_height(place)`, `water_height(place)`, `set_solid_around(body)` and `is_settled()`. |
 | `scatter.gd` | Shows trees, bushes and rocks in pieces around the camera, and makes the close ones solid. |
 | `grass/` | Grass and flowers close to the camera, placed by the graphics card. |
 | `water.gd` | Rivers and the sea. |

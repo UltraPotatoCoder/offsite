@@ -1,18 +1,20 @@
 class_name PlayerCamera
 extends Node3D
-## The player's view, in third person or first person. V switches between them.
+## The player's view. V steps through three distances behind the player, then first person.
 ## On foot it is attached to the player, who turns with the mouse. On a bike and in a
 ## fall it follows by itself, and on a bike it swings back behind after a moment.
 
 const MOUSE_SENSITIVITY := 0.003
 const RETURN_AFTER_SECONDS := 1.5
 const REST_PITCH := -0.2
-## How far behind the bike the camera stays when it stands still.
-const RIDE_LENGTH := 3.3
+## How far behind the player the camera is in each third-person view, on foot and on a bike.
+const WALK_LENGTHS: Array[float] = [3.0, 4.2, 6.0]
+const RIDE_LENGTHS: Array[float] = [2.6, 3.8, 5.6]
 const NEAR := 0.05
 const FIRST_PERSON_FOV := 80.0
 
-var first_person := false
+## 0 to 2 are the third-person distances, and 3 is first person.
+var view := 0
 
 var _survivor: Survivor
 ## The seat of the bike, or null on foot and in a fall.
@@ -25,7 +27,6 @@ var _last_position := Vector3.ZERO
 @onready var _arm: SpringArm3D = $SpringArm3D
 @onready var _camera: Camera3D = $SpringArm3D/Camera3D
 @onready var _rest_position := position
-@onready var _rest_length := _arm.spring_length
 @onready var _rest_fov := _camera.fov
 
 
@@ -33,6 +34,10 @@ func setup(survivor: Survivor) -> void:
 	_survivor = survivor
 	process_priority = 2
 	_camera.near = NEAR
+
+
+func is_first_person() -> bool:
+	return view == WALK_LENGTHS.size()
 
 
 func ride(seat: Node3D) -> void:
@@ -58,7 +63,7 @@ func walk() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_view"):
-		first_person = not first_person
+		view = (view + 1) % (WALK_LENGTHS.size() + 1)
 		get_viewport().set_input_as_handled()
 	elif top_level and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= event.relative.x * MOUSE_SENSITIVITY
@@ -68,7 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var falling := _survivor.is_falling()
-	var from_eyes := first_person and not falling
+	var from_eyes := is_first_person() and not falling
 	_survivor.hide_head(from_eyes)
 	_seconds_since_look += delta
 
@@ -94,8 +99,13 @@ func _process(delta: float) -> void:
 		position = Vector3(0.0, 1.66, -0.12) if from_eyes else _rest_position
 	_last_position = place
 
-	var length := RIDE_LENGTH + _speed * 0.03 if _seat != null else _rest_length
-	_arm.spring_length = 0.0 if from_eyes else length
+	if from_eyes:
+		_arm.spring_length = 0.0
+	else:
+		var riding := _seat != null
+		var step := 1 if is_first_person() else view
+		var length := RIDE_LENGTHS[step] + _speed * 0.03 if riding else WALK_LENGTHS[step]
+		_arm.spring_length = lerpf(_arm.spring_length, length, 1.0 - exp(-10.0 * delta))
 	_camera.fov = (FIRST_PERSON_FOV if from_eyes else _rest_fov) + _speed * 0.35
 
 
@@ -108,6 +118,6 @@ func _look_ahead() -> void:
 func _swing_back(amount: float) -> void:
 	var forward := -_seat.global_basis.z
 	var climb := asin(clampf(forward.y, -1.0, 1.0))
-	var rest := climb if first_person else REST_PITCH + climb * 0.5
+	var rest := climb if is_first_person() else REST_PITCH + climb * 0.5
 	_yaw = lerp_angle(_yaw, atan2(-forward.x, -forward.z), amount)
 	rotation.x = lerpf(rotation.x, rest, amount)

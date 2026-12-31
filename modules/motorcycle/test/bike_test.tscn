@@ -29,6 +29,17 @@ roughness = 0.95
 albedo_color = Color(0.5, 0.5, 0.47, 1)
 roughness = 0.9
 
+[sub_resource type="StandardMaterial3D" id="water"]
+transparency = 1
+albedo_color = Color(0.16, 0.36, 0.4, 0.75)
+roughness = 0.1
+
+[sub_resource type="CylinderMesh" id="pond"]
+material = SubResource("water")
+top_radius = 8.0
+bottom_radius = 8.0
+height = 0.02
+
 [sub_resource type="BoxMesh" id="Ramp_mesh"]
 material = SubResource("concrete")
 size = Vector3(4, 0.4, 9)
@@ -68,6 +79,10 @@ shadow_enabled = true
 material_override = SubResource("ground")
 
 [node name="Shape" type="CollisionShape3D" parent="Ground"]
+
+[node name="Pond" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, -0.11, 7.5)
+mesh = SubResource("pond")
 
 [node name="Ramp" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.951057, -0.309017, 0, 0.309017, 0.951057, 14, 1.15, -6)

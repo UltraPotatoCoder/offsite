@@ -11,12 +11,20 @@ const GROUP := &"motorcycles"
 const GROUND_LAYER := 1
 ## Getting off is only possible below this speed, in m/s.
 const GET_OFF_SPEED := 4.0
-const STEERING_SPEED := 4.0
+const STEERING_SPEED := 6.0
 ## Seconds between two updates to the other players.
 const SEND_RIDDEN := 0.03
 const SEND_PARKED := 0.2
 const MAX_PITCH := 1.15
-const MAX_LEAN := 0.75
+const MAX_LEAN := 0.95
+## How high the weight sits, which makes the nose dive when braking.
+const WEIGHT_HEIGHT := 0.4
+## The most the back slides out, in radians.
+const MAX_SLIDE := 0.75
+## Holding the brake this long after stopping rolls the bike back.
+const REVERSE_AFTER_SECONDS := 0.35
+## In water too deep to ride, the bike goes back to the bank after this long.
+const SINK_SECONDS := 1.0
 const LYING_LEAN := 1.2
 const MAX_BAR_ANGLE := 0.5
 ## Kerbs higher than this stop the bike instead of lifting the wheel.
@@ -24,6 +32,10 @@ const MAX_KERB := 0.45
 const LOST_AFTER_SECONDS := 6.0
 ## Squared distance of the bike's weight from its middle, which sets how fast it pitches.
 const PITCH_INERTIA := 0.36
+
+## Tells how high the water surface is at a position. The level sets it, and without it
+## there is no water.
+static var water_height := Callable()
 
 @export var data: BikeData
 
@@ -60,6 +72,14 @@ var _rear: Wheel
 var _crashed := false
 var _landing_hit := 0.0
 var _send_in := 0.0
+var _lean_speed := 0.0
+var _brake := 0.0
+var _seconds_stopped := 0.0
+var _seconds_sunk := 0.0
+## How deep the front and rear wheel stand in water.
+var _front_depth := 0.0
+var _rear_depth := 0.0
+var _last_dry := Transform3D.IDENTITY
 ## Left hand, right hand, left foot, right foot.
 var _holds: Array[Node3D] = []
 
@@ -142,19 +162,21 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 	_touch_ground(_front, gravity, delta)
 	_touch_ground(_rear, gravity, delta)
 	steering = move_toward(steering, steer, STEERING_SPEED * delta)
+	_front_depth = _depth_at(_front)
+	_rear_depth = _depth_at(_rear)
 
-	var turning := 0.0
 	if is_on_ground():
 		var normal := (_front.normal + _rear.normal).normalized()
-		var hold := data.grip * gravity * maxf(normal.y, 0.0)
-		_push_along(throttle, skid, hold, delta)
-		turning = _turn(skid, hold, delta)
+		var weight := gravity * maxf(normal.y, 0.0)
+		_push_along(throttle, skid, weight, delta)
+		_turn(skid, gravity, weight, delta)
 	else:
+		_lean_towards(steering * 0.25, delta)
 		# The nose slowly follows the direction of travel.
 		var flat := Vector2(velocity.x, velocity.z).length()
 		var target := clampf(atan2(velocity.y, maxf(flat, 5.0)), -0.5, 0.5)
-		_pitch_speed = lerpf(_pitch_speed, (target - _pitch) * 1.5, 1.0 - exp(-3.0 * delta))
-	lean = lerpf(lean, clampf(turning / gravity, -MAX_LEAN, MAX_LEAN), 1.0 - exp(-7.0 * delta))
+		_pitch_speed = lerpf(_pitch_speed, (target - _pitch) * 2.5, 1.0 - exp(-6.0 * delta))
+	_wade(delta)
 
 	_pitch = clampf(_pitch + _pitch_speed * delta, -MAX_PITCH, MAX_PITCH)
 	if absf(_pitch) == MAX_PITCH:
@@ -171,6 +193,7 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 		_crash(before, maxf(hit, _landing_hit))
 		return
 	_come_back_when_lost(delta)
+	_come_back_when_sunk(delta)
 	_send()
 
 
@@ -210,7 +233,10 @@ func _process(delta: float) -> void:
 		_visual.global_transform = global_transform
 	_visual.rotate_object_local(Vector3.BACK, -lean)
 	_move_parts(delta)
-	_prompt.visible = rider_id == 0 and _is_closest_to_me()
+	var too_deep := is_ridden_by_me() and _front_depth > data.wading_depth
+	_prompt.text = "Too deep" if too_deep else "E  Ride"
+	_prompt.position.y = 2.2 if too_deep else 1.75
+	_prompt.visible = too_deep or rider_id == 0 and _is_closest_to_me()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -295,6 +321,8 @@ func _on_rider_changed(before: int) -> void:
 		velocity = Vector3.ZERO
 		net_velocity = Vector3.ZERO
 		_pitch_speed = 0.0
+		_front_depth = 0.0
+		_rear_depth = 0.0
 		# It stays on its side after a crash, and stands up otherwise.
 		lean = net_pose.w if absf(net_pose.w) > MAX_LEAN else 0.0
 		net_pose.w = lean
@@ -345,10 +373,15 @@ func _touch_ground(wheel: Wheel, gravity: float, delta: float) -> void:
 	wheel.touches = true
 	wheel.push = minf(push, data.bump_travel)
 
-	var force := maxf(gravity * 0.5 * (1.0 + push / data.droop_travel) + 4.5 * push_speed, 0.0)
-	force = minf(force, gravity * 4.0)
+	# At rest each wheel carries half the weight. The spring gets stiffer when pressed in.
+	var pressed := clampf(push / data.bump_travel, 0.0, 1.0)
+	var spring := push / data.droop_travel * (1.0 + data.progression * pressed * pressed)
+	var damping := data.bump_damping if push_speed > 0.0 else data.rebound_damping
+	var force := clampf(gravity * 0.5 * (1.0 + spring) + damping * push_speed, 0.0, gravity * 5.0)
 	var side := -signf(wheel.hub.z)
-	velocity += up * force * delta
+	# Along the slope the bike rides on, so that diving or rising does not push it.
+	var away := (wheel.normal - global_basis.x * wheel.normal.dot(global_basis.x)).normalized()
+	velocity += away * force * delta
 	_pitch_speed += side * force * absf(wheel.hub.z) / PITCH_INERTIA * delta
 
 	# Out of travel: move the bike out of the ground and take the hit.
@@ -362,40 +395,104 @@ func _touch_ground(wheel: Wheel, gravity: float, delta: float) -> void:
 			velocity -= wheel.normal * into * 0.5
 
 
-## Engine, brakes and rolling, along the direction the bike points.
-func _push_along(throttle: float, skid: bool, hold: float, delta: float) -> void:
+## Engine, brakes and rolling, along the direction the bike points. [param weight] is how
+## hard the ground carries the bike, in m/s².
+func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> void:
 	var forward := -global_basis.z
 	var speed := velocity.dot(forward)
+	var most := data.grip * weight
 	var wanted := 0.0
-	if throttle > 0.0 and speed > -0.5:
-		if _rear.touches:
+	# Stopping and rolling back use the same key, so wait a moment in between.
+	_seconds_stopped = _seconds_stopped + delta if absf(speed) < 0.3 and throttle < 0.0 else 0.0
+	var reversing := throttle < 0.0 and (speed < -0.3 or _seconds_stopped > REVERSE_AFTER_SECONDS)
+	var braking := throttle < 0.0 and not reversing or throttle > 0.0 and speed < -0.5
+	_brake = move_toward(_brake, absf(throttle) if braking else 0.0, 8.0 * delta)
+	if braking or skid:
+		wanted = data.braking * _brake
+		if skid:
+			wanted = maxf(wanted, 0.0) + data.rear_braking * (0.4 if braking else 1.0)
+		# The front wheel does most of the braking.
+		most = data.braking_grip * weight * (
+				(0.65 if _front.touches else 0.0) + (0.35 if _rear.touches else 0.0))
+		wanted = -signf(speed) * minf(wanted, absf(speed) / delta)
+	elif reversing:
+		wanted = 6.0 * throttle if speed > -data.reverse_speed else 0.0
+	elif throttle > 0.0:
+		if _rear.touches and _front_depth < data.wading_depth:
 			wanted = throttle * data.acceleration * (1.0 - pow(clampf(speed / data.top_speed, 0.0, 1.0), 2.0))
-	elif throttle < 0.0 and speed < 0.5:
-		wanted = 4.0 * throttle if speed > -data.reverse_speed else 0.0
-	elif throttle != 0.0:
-		wanted = -signf(speed) * minf(absf(throttle) * data.braking, absf(speed) / delta)
 	elif absf(speed) < 0.6:
 		wanted = -speed / delta
 	else:
-		wanted = -signf(speed) * (0.6 + 0.03 * absf(speed))
-	if skid:
-		wanted = -signf(speed) * minf(7.0, absf(speed) / delta)
-	velocity += forward * clampf(wanted, -hold, hold) * delta
+		wanted = -signf(speed) * (1.0 + 0.05 * absf(speed))
+	var push := clampf(wanted, -most, most)
+	velocity += forward * push * delta
+	# The nose dives under braking and rises under power.
+	if _front.touches and _rear.touches and (absf(speed) > 0.5 or throttle > 0.0):
+		# Less so once that end is already light, or it would flip over on steep ground.
+		var light := _front if push > 0.0 else _rear
+		var room := clampf(1.0 + light.push / data.droop_travel, 0.0, 1.0)
+		_pitch_speed += push * room * WEIGHT_HEIGHT / PITCH_INERTIA * delta
 
 
-## Turns the bike and keeps it from sliding sideways. Returns the sideways push in m/s².
-func _turn(skid: bool, hold: float, delta: float) -> float:
+## Leans the bike, which is what turns it, and keeps it from sliding sideways.
+func _turn(skid: bool, gravity: float, weight: float, delta: float) -> void:
 	var speed := velocity.dot(-global_basis.z)
-	var fast := maxf(absf(speed), 0.01)
-	var turn_speed := minf(fast / data.turning_radius, hold * 0.85 / fast) * signf(speed) * steering
-	if skid:
-		turn_speed *= 1.6
+	var fast := absf(speed)
+	# Braking leaves a little less grip for the corner.
+	var side_grip := data.cornering_grip * weight * (1.0 - 0.2 * _brake)
+	var tightest := minf(fast * fast / data.turning_radius, side_grip)
+	_lean_towards(clampf(atan(steering * tightest / gravity), -MAX_LEAN, MAX_LEAN) * signf(speed), delta)
+
+	var most := fast / data.turning_radius
+	var turn_speed := clampf(gravity * tan(clampf(lean, -MAX_LEAN, MAX_LEAN)) / maxf(fast, 0.5), -most, most)
+	if skid and fast > 3.0:
+		var slide := atan2(velocity.dot(global_basis.x), fast)
+		# The back swings out until it slides far enough, and follows the bars.
+		turn_speed += steering * 1.8 * clampf(1.0 + slide * signf(steering) / MAX_SLIDE, 0.0, 1.0)
 	_yaw -= turn_speed * delta
 	_apply_rotation()
 	var sideways := velocity.dot(global_basis.x)
-	var stop := (0.35 if skid else 1.3) * hold * delta
+	var stop := (0.4 if skid else 1.3) * side_grip * delta
 	velocity -= global_basis.x * clampf(sideways, -stop, stop)
-	return turn_speed * speed
+
+
+## Tips over smoothly, without swinging past the target.
+func _lean_towards(target: float, delta: float) -> void:
+	_lean_speed += ((target - lean) * data.agility - 2.0 * _lean_speed) * data.agility * delta
+	lean += _lean_speed * delta
+
+
+# --- Water --------------------------------------------------------------------------
+
+func _depth_at(wheel: Wheel) -> float:
+	if not water_height.is_valid():
+		return 0.0
+	var bottom := to_global(Vector3(0.0, wheel.push, wheel.hub.z))
+	var surface: float = water_height.call(bottom)
+	return maxf(surface - bottom.y, 0.0)
+
+
+## Water slows the bike, more when it is deep or fast. Too deep, and it stops.
+func _wade(delta: float) -> void:
+	var depth := maxf(_front_depth, _rear_depth)
+	if depth <= 0.0:
+		return
+	var speed := velocity.length()
+	var drag := minf(depth * (1.5 + 2.2 * speed), 14.0)
+	var forward := -global_basis.z
+	if _front_depth > data.wading_depth and velocity.dot(forward) > 0.0:
+		drag = 30.0
+	if speed > 0.01:
+		velocity -= velocity / speed * minf(drag * delta, speed)
+
+
+func _come_back_when_sunk(delta: float) -> void:
+	var shallowest := minf(_front_depth, _rear_depth)
+	if is_on_ground() and maxf(_front_depth, _rear_depth) < 0.1 and _front.normal.y > 0.85:
+		_last_dry = global_transform
+	_seconds_sunk = _seconds_sunk + delta if shallowest > data.wading_depth else 0.0
+	if _seconds_sunk > SINK_SECONDS:
+		place_at(_last_dry)
 
 
 func _apply_rotation() -> void:
@@ -431,11 +528,15 @@ func _set_place(place: Transform3D) -> void:
 	_pitch_speed = 0.0
 	lean = 0.0
 	velocity = Vector3.ZERO
+	_lean_speed = 0.0
+	_brake = 0.0
 	_seconds_in_air = 0.0
+	_seconds_sunk = 0.0
 	_needs_ground = true
 	_apply_rotation()
 	_previous = global_transform
 	_last_safe = global_transform
+	_last_dry = global_transform
 	_send()
 
 

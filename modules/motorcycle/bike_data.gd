@@ -8,17 +8,38 @@ extends Resource
 @export_group("Engine and brakes")
 @export_range(5.0, 80.0, 0.5, "suffix:m/s") var top_speed: float = 30.0
 @export_range(1.0, 20.0, 0.1, "suffix:m/s²") var acceleration: float = 8.0
-@export_range(1.0, 20.0, 0.1, "suffix:m/s²") var braking: float = 11.0
+## Both brakes together. The tyres have to hold it, see [member braking_grip].
+@export_range(1.0, 25.0, 0.1, "suffix:m/s²") var braking: float = 13.0
+## The rear brake alone, which also makes the back slide out.
+@export_range(1.0, 20.0, 0.1, "suffix:m/s²") var rear_braking: float = 7.0
 @export_range(0.5, 10.0, 0.1, "suffix:m/s") var reverse_speed: float = 2.5
 
 @export_group("Handling")
-## How hard the tyres hold, compared with gravity. Above 1 it climbs slopes steeper than 45°.
+# All grip is compared with gravity.
+## How steep it climbs. Above 1 that is more than 45°.
 @export_range(0.1, 2.0, 0.05) var grip: float = 1.1
-@export_range(1.0, 10.0, 0.1, "suffix:m") var turning_radius: float = 3.0
+@export_range(0.1, 2.0, 0.05) var braking_grip: float = 1.4
+## How hard it corners, which is also how far it leans.
+@export_range(0.1, 2.0, 0.05) var cornering_grip: float = 1.25
+@export_range(1.0, 10.0, 0.1, "suffix:m") var turning_radius: float = 2.6
+## How quickly it tips into a corner and comes back up.
+@export_range(2.0, 20.0, 0.5) var agility: float = 9.0
+
+@export_group("Suspension")
 ## How far a wheel can move up from where it normally sits.
-@export_range(0.02, 0.4, 0.01, "suffix:m") var bump_travel: float = 0.16
-## How far a wheel can hang down.
-@export_range(0.02, 0.4, 0.01, "suffix:m") var droop_travel: float = 0.12
+@export_range(0.02, 0.4, 0.01, "suffix:m") var bump_travel: float = 0.2
+## How far a wheel can hang down. More makes the springs softer.
+@export_range(0.02, 0.4, 0.01, "suffix:m") var droop_travel: float = 0.13
+## How much the springs stiffen near the end of their travel.
+@export_range(0.0, 5.0, 0.1) var progression: float = 1.5
+## Slows the wheel on its way up, over a bump.
+@export_range(0.0, 20.0, 0.5) var bump_damping: float = 4.0
+## Slows it on the way back down, so the bike does not bounce.
+@export_range(0.0, 20.0, 0.5) var rebound_damping: float = 7.0
+
+@export_group("Water")
+## The deepest water it can cross. By default that is up to the top of the tank.
+@export_range(0.0, 2.0, 0.05, "suffix:m") var wading_depth: float = 1.1
 
 @export_group("Rider")
 @export var seat_position := Vector3(0.0, 0.87, 0.2)

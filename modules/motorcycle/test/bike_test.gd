@@ -1,9 +1,12 @@
 extends Node3D
 ## Press F6 here to try the bike without the rest of the game: flat ground in the
-## middle, bumps to the north, hills all around, a ramp, a kerb and a wall.
+## middle, bumps to the north, hills all around, a ramp, a kerb, a wall and a pond.
 
 const SIZE := 240
 const FLAT_RADIUS := 25.0
+const POND := Vector2(23.0, 7.5)
+const POND_RADIUS := 8.0
+const WATER_LEVEL := -0.1
 
 var _noise := FastNoiseLite.new()
 
@@ -12,6 +15,7 @@ func _ready() -> void:
 	_noise.seed = 3
 	_noise.frequency = 0.012
 	_build_ground()
+	Motorcycle.water_height = water_height
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -28,7 +32,12 @@ func height_at(x: float, z: float) -> float:
 	if absf(x) < 8.0 and z < -10.0:
 		bumps = 0.22 * (1.0 - cos((z + 10.0) * 1.1))
 		away *= smoothstep(0.0, 8.0, absf(x))
-	return hills * away + bumps
+	var pond := 2.6 * smoothstep(POND_RADIUS, 2.0, Vector2(x, z).distance_to(POND))
+	return hills * away + bumps - pond
+
+
+func water_height(place: Vector3) -> float:
+	return WATER_LEVEL if Vector2(place.x, place.z).distance_to(POND) < POND_RADIUS else -INF
 
 
 func _build_ground() -> void:

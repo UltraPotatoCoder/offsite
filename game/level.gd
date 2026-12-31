@@ -42,6 +42,7 @@ func _ready() -> void:
 	var spot: Transform3D = $BikeSpot.transform
 	spot.origin.y = _world.ground_height(spot.origin)
 	_bike.place_at(spot)
+	Motorcycle.water_height = _world.water_height
 	Events.session_started.connect(_on_session_started)
 	Events.player_joined.connect(_on_player_joined)
 	Events.player_left.connect(_on_player_left)

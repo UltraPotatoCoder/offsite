@@ -28,6 +28,8 @@ func _ready() -> void:
 	await _check_flat()
 	await _check_ground()
 	await _check_obstacles()
+	await _check_handling()
+	await _check_water()
 
 	_bike.place_at(Transform3D.IDENTITY)
 	await _ride(0.5, 0.0, 0.0)
@@ -60,13 +62,13 @@ func _check_flat() -> void:
 
 func _check_ground() -> void:
 	# Bumps, then hills in several directions, watching every step.
-	for turn: float in [0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8, 5.6]:
+	for turn: float in [0.0, 0.8, 1.6, 2.2, 3.2, 4.0, 4.8, 5.6]:
 		_bike.place_at(Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO))
 		var deepest := 0.0
 		var steepest := 0.0
 		for i in 600:
 			await get_tree().physics_frame
-			_bike.drive(0.5, 0.0, false, STEP)
+			_bike.drive(0.7, 0.0, false, STEP)
 			var place := _bike.position
 			for hub: float in [-0.8, 0.8]:
 				var tyre := _bike.to_global(Vector3(0.0, _bike.data.bump_travel, hub))
@@ -102,6 +104,72 @@ func _check_obstacles() -> void:
 		flying += 0 if _bike.is_on_ground() else 1
 	_expect(highest > 2.4 and flying > 10, "it jumps off a ramp")
 	print("ramp: %.1f m high, %.1f s in the air" % [highest, flying * STEP])
+
+
+func _check_handling() -> void:
+	_bike.place_at(Transform3D(Basis.IDENTITY, Vector3(6, 0, 20)))
+	await _ride(0.1, 0.0, 0.0)
+	_bike.velocity = Vector3(0, 0, -20)
+	var from := _bike.position
+	var dive := 0.0
+	for i in 150:
+		await get_tree().physics_frame
+		_bike.drive(-1.0, 0.0, false, STEP)
+		dive = minf(dive, _bike.rotation.x)
+		if _bike.get_speed() < 0.3:
+			break
+	var distance := _bike.position.distance_to(from)
+	print("stops from 72 km/h in %.0f m, nose dives %.1f degrees" % [distance, -rad_to_deg(dive)])
+	_expect(distance > 12.0 and distance < 24.0, "it stops in a short distance")
+	_expect(dive < -0.02 and dive > -0.2, "the nose dives a little")
+	await _ride(0.25, -1.0, 0.0)
+	_expect(absf(_bike.get_speed()) < 0.3, "it stays stopped before it rolls back")
+
+	for speed: float in [4.0, 10.0, 16.0]:
+		_bike.place_at(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(8, 0, 0)))
+		await _ride(0.1, 0.0, 0.0)
+		_bike.velocity = Vector3(-speed, 0, 0)
+		await _ride(0.4, 0.1, 1.0)
+		var yaw := _bike.rotation.y
+		var before := _bike.position
+		await _ride(0.4, 0.1, 1.0)
+		var turned := absf(angle_difference(yaw, _bike.rotation.y))
+		var radius := _bike.position.distance_to(before) / maxf(turned, 0.001)
+		print("at %.0f km/h it turns in a %.1f m circle, leaning %.0f degrees" % [
+				speed * 3.6, radius, rad_to_deg(_bike.lean)])
+		_expect(radius < maxf(3.5, speed * speed / 9.0), "it turns tightly at %.0f m/s" % speed)
+		await _ride(0.6, 0.1, 0.0)
+		_expect(absf(_bike.lean) < 0.1, "it comes back up after a corner")
+
+
+func _check_water() -> void:
+	# Straight through the middle of the pond, which is deeper than the bike.
+	_bike.place_at(Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(5, 0, 7.5)))
+	var farthest := 0.0
+	for i in 400:
+		await get_tree().physics_frame
+		_bike.drive(1.0, 0.0, false, STEP)
+		farthest = maxf(farthest, _bike.position.x)
+	_expect(farthest < 23.0, "deep water stops it, at %.1f" % farthest)
+	_expect(_bike.is_ridden_by_me(), "nobody falls off in the water")
+	# The edge is shallow.
+	_bike.place_at(Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(12, 0, 14.0)))
+	var slowest := INF
+	for i in 400:
+		await get_tree().physics_frame
+		_bike.drive(1.0, 0.0, false, STEP)
+		if _bike._front_depth > 0.1:
+			slowest = minf(slowest, _bike.get_speed())
+		if _bike.position.x > 32.0:
+			break
+	_expect(_bike.position.x > 32.0, "it gets through shallow water")
+	_expect(slowest < 9.0, "shallow water slows it, to %.1f m/s" % slowest)
+	# Dropped in the middle, it goes back to the bank.
+	var dry := _bike._last_dry.origin
+	_bike.global_position = Vector3(23, 0, 7.5)
+	_bike.velocity = Vector3.ZERO
+	await _ride(3.0, 0.0, 0.0)
+	_expect(_bike.position.distance_to(dry) < 1.0, "it comes back out of deep water")
 
 
 func _check_falls() -> void:

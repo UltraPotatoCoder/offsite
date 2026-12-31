@@ -9,7 +9,11 @@ const POINTS_PER_PIECE := 24
 
 @export var paths: MapPaths
 
+const CELL := 64.0
+
 var _sea := MeshInstance3D.new()
+## Which pieces of river pass near each square of the map: Vector2i(river, point).
+var _pieces: Dictionary[Vector2i, Array] = {}
 
 
 func _ready() -> void:
@@ -22,12 +26,51 @@ func _ready() -> void:
 	for river in paths.rivers:
 		if not river["dry"]:
 			_add_river(river, river_material)
+	_list_pieces()
 
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
 		_sea.position = Vector3(snappedf(camera.global_position.x, 64.0), 0.0, snappedf(camera.global_position.z, 64.0))
+
+
+## The surface of the river at a position, or of the sea where there is no river. The
+## ground can be higher, and then it is dry.
+func height_at(place: Vector3) -> float:
+	var here := Vector2(place.x, place.z)
+	var height := World.SEA_LEVEL
+	var closest := 0.0
+	for piece: Vector2i in _pieces.get(Vector2i((here / CELL).floor()), []):
+		var river := paths.rivers[piece.x]
+		var from: Vector3 = river["points"][piece.y]
+		var to: Vector3 = river["points"][piece.y + 1]
+		var start := Vector2(from.x, from.z)
+		var way := Vector2(to.x, to.z) - start
+		var along := clampf((here - start).dot(way) / maxf(way.length_squared(), 0.001), 0.0, 1.0)
+		var reach := lerpf(river["widths"][piece.y], river["widths"][piece.y + 1], along) + OVERLAP
+		var gap := here.distance_to(start + way * along) - reach
+		if gap < closest:
+			closest = gap
+			height = maxf(World.SEA_LEVEL, lerpf(from.y, to.y, along))
+	return height
+
+
+func _list_pieces() -> void:
+	for i in paths.rivers.size():
+		var river := paths.rivers[i]
+		if river["dry"]:
+			continue
+		for k in river["points"].size() - 1:
+			var from: Vector3 = river["points"][k]
+			var to: Vector3 = river["points"][k + 1]
+			var reach: float = maxf(river["widths"][k], river["widths"][k + 1]) + OVERLAP
+			var area := Rect2(from.x, from.z, 0.0, 0.0).expand(Vector2(to.x, to.z)).grow(reach)
+			var first := Vector2i((area.position / CELL).floor())
+			var last := Vector2i((area.end / CELL).floor())
+			for x in range(first.x, last.x + 1):
+				for z in range(first.y, last.y + 1):
+					_pieces.get_or_add(Vector2i(x, z), []).append(Vector2i(i, k))
 
 
 func _material(ripples: Texture2D, river: bool) -> ShaderMaterial:

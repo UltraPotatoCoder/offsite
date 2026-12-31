@@ -4,7 +4,7 @@ Riding, parts, paint and the dashboard.
 
 Part of: Player side.
 
-Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb and a wall. The basic bike is here. Step 3 adds luggage, fuel, the dashboard, dust and different grip per ground.
+Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb, a wall and a pond. The basic bike is here. Step 3 adds luggage, fuel, the dashboard, dust and different grip per ground.
 
 ## Controls
 
@@ -12,11 +12,11 @@ Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb and a 
 | --- | --- |
 | E | Get on, and get off when slow |
 | W | Throttle |
-| S | Brake, then roll back |
+| S | Both brakes. Keep holding after stopping to roll back |
 | A, D | Steer |
-| Space | Rear brake, for skids and tight turns |
+| Space | Rear brake, which makes the back slide out |
 | Mouse | Look around |
-| V | Third or first person |
+| V | Three camera distances, then first person |
 
 ## Put a bike in a level
 
@@ -31,11 +31,13 @@ for bike: Motorcycle in get_tree().get_nodes_in_group(Motorcycle.GROUP):
 		bike.place_at(Transform3D(basis, position))
 ```
 
+5. For water, set `Motorcycle.water_height` to a function that takes a position and returns the height of the surface there, as `game/level.gd` does. Water up to `wading_depth` slows the bike. Deeper water stops it, and a bike that ends up in it goes back to the last dry spot.
+
 The F1 test menu has "Bring a bike to me".
 
 ## How it works
 
-- `motorcycle.gd` has its own physics: three rays per wheel, a spring each, and grip limited by the slope. All riding goes through `drive(throttle, steer, skid, delta)`.
+- `motorcycle.gd` has its own physics: three rays per wheel, a spring that stiffens as it is pressed in, a nose that dives under braking, and grip limited by the slope. The bike turns by leaning. All riding goes through `drive(throttle, steer, skid, delta)`.
 - The rider's PC moves the bike, and the host decides who rides it. A parked bike does not move.
 - Other modules hear about it through `Events.ride_started`, `ride_ended` and `rider_thrown`.
 - `data/*.tres` holds the numbers for a bike: speed, brakes, grip, suspension, where the rider sits, and how hard a crash has to be. To add a bike, add a data file and a scene that inherits `motorcycle.tscn` with another model.
