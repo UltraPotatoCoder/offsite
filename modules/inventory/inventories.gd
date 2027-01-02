@@ -1,26 +1,34 @@
 class_name Inventories
 extends Node3D
 ## Everything that is carried: each player's backpack, the bags on each bike, what is in the
-## places you can search, and what lies on the ground. Put inventories.tscn in a level, and see
-## game/level.gd for the rest.
+## places you can search, and what lies on the ground, such as the backpack of somebody who
+## died. Put inventories.tscn in a level, and see game/level.gd for the rest.
 ##
 ## Only the host changes anything. A player asks, the host checks and does it, and then
 ## sends the result to everybody. So when two players grab the same item, the first one gets
 ## it and the second request no longer fits what is in that slot.
 ##
-## A holder is a player, a bike or a storage, which is anything you can search. It has one or
-## more bags, and a slot in them is a Vector2i: which bag, and which slot.
+## A holder is a player, a bike, a storage, which is anything you can search, or a pack, which
+## is a backpack on the ground. It has one or more bags, and a slot in them is a Vector2i:
+## which bag, and which slot.
 
 signal changed(holder: String)
-## A short message for the player on this PC.
-signal told(text: String)
+## The player on this PC ate, drank or used one of these. The host has already taken it.
+signal used(item: ItemData)
+## The player on this PC wants to put this item down in the world.
+signal placing_asked(item: StringName)
 
 const FUEL := &"fuel"
 const BACKPACK := preload("res://modules/inventory/bags/small_backpack.tres")
+const DROPPED_PACK := preload("res://modules/inventory/dropped_pack.tscn")
+## What the small fire to boil water costs. Step 6 brings real campfires.
+const FIRE: Dictionary[StringName, int] = { &"wood": 1, &"matches": 1 }
 ## How far away somebody can still take or put down an item, in metres.
 const REACH := 4.0
 ## The same for the bags on a bike, from its middle. They close when it gets further away.
 const BIKE_REACH := 2.5
+## A bike this close is used to pack up a tent, and to get it from.
+const PACKING_REACH := 8.0
 ## The same for a storage, from the middle of its Interactable. A bus is long.
 const STORAGE_REACH := 5.0
 ## A storage is filled again this many game days after somebody last opened it, once nobody is
@@ -33,9 +41,12 @@ const REFILL_CHECK_SECONDS := 5.0
 var player_of := Callable()
 ## Returns how many game days have passed, with a fraction. The level sets it.
 var days_passed := Callable()
+## Takes an ItemData, and returns why using it up would be a waste for the player on this PC,
+## or an empty text. The level sets it.
+var refusal := Callable()
 
 var _bags: Dictionary[String, Array] = {}
-## Where the bags of each bike and the storages are.
+## Where the bags of each bike, the storages and the packs are.
 var _places: Dictionary[String, Node3D] = {}
 ## Each storage is { "kind": BagData, "roll": Callable, "opened": float }. On the host,
 ## "opened" is the day somebody last looked inside. It only has bags once it was opened.
@@ -44,6 +55,8 @@ var _storages: Dictionary[String, Dictionary] = {}
 var _tanks: Dictionary[String, Callable] = {}
 var _since_refill_check := 0.0
 var _dropped: Dictionary[int, DroppedItem] = {}
+var _packs: Dictionary[String, Node3D] = {}
+## For the next thing on the ground.
 var _next_number := 1
 ## The bike that the player on this PC rides, or empty.
 var _riding := ""
@@ -58,11 +71,16 @@ func _ready() -> void:
 	Events.player_left.connect(_on_player_left)
 	Events.ride_started.connect(_on_ride_started)
 	Events.ride_ended.connect(_on_ride_ended)
+	SaveGame.register_section(&"inventory", _world_to_values, _world_from_values)
 	for item in Items.all_items():
 		var count := mini(item.max_stack, 5)
 		TestMenu.add_button(self, "Items", "%d %s" % [count, item.display_name],
 				func() -> void: _ask_to_give.rpc_id(1, item.id, count))
 	TestMenu.add_button(self, "Loot", "Refill everything", func() -> void: _ask_to_refill.rpc_id(1))
+
+
+func _exit_tree() -> void:
+	SaveGame.unregister_section(&"inventory")
 
 
 func _process(delta: float) -> void:
@@ -115,13 +133,40 @@ func bags_of(holder: String) -> Array[Bag]:
 func can_reach(peer_id: int, holder: String) -> bool:
 	if holder == _holder_of(peer_id):
 		return true
-	var reach := STORAGE_REACH if _storages.has(holder) else BIKE_REACH
+	var reach := BIKE_REACH
+	if _storages.has(holder):
+		reach = STORAGE_REACH
+	elif _packs.has(holder):
+		reach = REACH
 	return _places.has(holder) and _is_near(peer_id, _places[holder].global_position, reach)
 
 
 ## Whether these bags are loot, so that nothing can be put in.
 func is_take_only(holder: String) -> bool:
 	return _storages.has(holder) and _storages[holder]["kind"].take_only
+
+
+func is_pack(holder: String) -> bool:
+	return _packs.has(holder)
+
+
+func is_empty(holder: String) -> bool:
+	return bags_of(holder).all(func(bag: Bag) -> bool: return bag.is_empty())
+
+
+## Where the backpacks of players who died lie.
+func pack_places() -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for pack: Node3D in _packs.values():
+		places.append(pack.global_position)
+	return places
+
+
+## Whether the backpack on this PC has something that boiling makes better.
+func can_boil() -> bool:
+	return bags_of(my_holder()).any(func(bag: Bag) -> bool:
+		return bag.items.any(func(item: StringName) -> bool:
+			return not item.is_empty() and not Items.get_item(item).boils_into.is_empty()))
 
 
 ## Gives a holder another bag in place of one it has, with everything that was in it.
@@ -138,6 +183,78 @@ func change_bag(holder: String, index: int, kind: BagData) -> bool:
 	_bags[holder][index] = after
 	_share(holder)
 	return true
+
+
+# --- For other parts of the game, on the host ---------------------------------------
+
+## Puts items in a player's backpack, and what does not fit on the ground.
+func give(peer_id: int, item: StringName, count: int) -> void:
+	var holder := _holder_of(peer_id)
+	var left := _add(holder, item, count)
+	if left > 0:
+		_lay_down(item, left, _ground_below((player_of.call(peer_id) as Node3D).global_position))
+	_share(holder)
+
+
+## How many of an item a player has in their backpack.
+func count_of(peer_id: int, item: StringName) -> int:
+	var total := 0
+	for bag in bags_of(_holder_of(peer_id)):
+		total += bag.count_of(item)
+	return total
+
+
+## Takes items out of a player's backpack. Returns false and takes nothing when they do not
+## have that many.
+func take(peer_id: int, item: StringName, count: int) -> bool:
+	if count_of(peer_id, item) < count:
+		return false
+	_take_from(_holder_of(peer_id), item, count)
+	return true
+
+
+## Takes one of an item out of a player's backpack, or else out of the bags of a bike close by.
+func take_to_place(peer_id: int, item: StringName) -> bool:
+	for holder in [_holder_of(peer_id), _bike_near(peer_id)]:
+		if bags_of(holder).any(func(bag: Bag) -> bool: return bag.count_of(item) > 0):
+			_take_from(holder, item, 1)
+			return true
+	return false
+
+
+## Packs something large, such as a tent: onto a bike close by, or else in the player's
+## backpack. Returns false when there is no room.
+func pack_up(peer_id: int, item: StringName) -> bool:
+	var bike := _bike_near(peer_id)
+	if not bike.is_empty() and _add_to_back(bike, item):
+		_tell.rpc_id(peer_id, "Packed onto the bike")
+		return true
+	if _add(_holder_of(peer_id), item, 1) == 0:
+		_share(_holder_of(peer_id))
+		_tell.rpc_id(peer_id, "Packed in your backpack")
+		return true
+	_tell.rpc_id(peer_id, "No room. Make some on the bike or in your backpack")
+	return false
+
+
+## Puts one of an item in the bags of a bike, in the roll at the back if it can. Returns false
+## when there is no room.
+func put_on_bike(bike_name: String, item: StringName) -> bool:
+	return _add_to_back("bike_" + bike_name, item)
+
+
+## Boils everything in a player's backpack that can be boiled, and returns how many that
+## were. The fire is paid for somewhere else, so a campfire can call this too.
+func boil(peer_id: int) -> int:
+	var total := 0
+	for bag in bags_of(_holder_of(peer_id)):
+		for slot in bag.items.size():
+			var boiled := &"" if bag.is_free(slot) else Items.get_item(bag.items[slot]).boils_into
+			if not boiled.is_empty():
+				bag.items[slot] = boiled
+				total += bag.counts[slot]
+	_share(_holder_of(peer_id))
+	return total
 
 
 # --- Asking the host ----------------------------------------------------------------
@@ -164,6 +281,41 @@ func fill_tank(holder: String) -> void:
 ## Takes everything that fits in the backpack.
 func take_all(holder: String) -> void:
 	_ask_to_take_all.rpc_id(1, holder)
+
+
+## Eats, drinks or uses one of what is in a slot, or starts putting it down in the world.
+func use(holder: String, at: Vector2i, item: StringName) -> void:
+	var data := Items.get_item(item)
+	if data.can_be_placed():
+		# The host takes it from one of these two once there is a place for it.
+		if holder == my_holder() or _tanks.has(holder):
+			placing_asked.emit(item)
+		else:
+			Events.player_told.emit("Take it with you first")
+	elif data.can_be_used_up():
+		var reason: String = refusal.call(data) if refusal.is_valid() else ""
+		if reason.is_empty():
+			_ask_to_use.rpc_id(1, holder, at, item)
+		else:
+			Events.player_told.emit(reason)
+
+
+## Makes a small fire and boils the water in the backpack.
+func make_fire_and_boil() -> void:
+	if _riding.is_empty():
+		_ask_to_boil.rpc_id(1)
+	else:
+		Events.player_told.emit("Get off the bike first")
+
+
+## Fills every empty bottle in the backpack at a river.
+func fill_bottles() -> void:
+	_ask_to_fill_bottles.rpc_id(1)
+
+
+## Leaves the backpack at [param place] with everything in it, because the player died.
+func drop_backpack(place: Vector3) -> void:
+	_ask_to_drop_backpack.rpc_id(1, place)
 
 
 ## Puts items on the ground in front of the player.
@@ -266,6 +418,71 @@ func _ask_to_fill_tank(holder: String) -> void:
 	_share(mine)
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_use(holder: String, at: Vector2i, item: StringName) -> void:
+	var bag := _bag_with(holder, at, item)
+	if bag == null or not Items.get_item(item).can_be_used_up():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	var leaves := Items.get_item(item).leaves
+	bag.take(at.y, 1)
+	# An empty bottle stays where the full one was, if it can.
+	if not leaves.is_empty() and (bag.data.take_only or bag.put(at.y, leaves, 1) == 0):
+		give(peer_id, leaves, 1)
+	_share(holder)
+	_use.rpc_id(peer_id, item)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_boil() -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not _bags.has(_holder_of(peer_id)):
+		return
+	if FIRE.keys().any(func(item: StringName) -> bool: return count_of(peer_id, item) < FIRE[item]):
+		_tell.rpc_id(peer_id, "You need wood and matches to make a fire")
+		return
+	var boiled := boil(peer_id)
+	if boiled > 0:
+		for item in FIRE:
+			take(peer_id, item, FIRE[item])
+		_tell.rpc_id(peer_id, "The water is safe to drink now")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_fill_bottles() -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	var mine := _holder_of(peer_id)
+	if not multiplayer.is_server() or not _bags.has(mine):
+		return
+	var filled := 0
+	var has_empty := false
+	for bag in bags_of(mine):
+		for slot in bag.items.size():
+			while not bag.is_free(slot) and not Items.get_item(bag.items[slot]).fills_into.is_empty():
+				var empty := bag.items[slot]
+				bag.take(slot, 1)
+				if _add(mine, Items.get_item(empty).fills_into, 1) > 0:
+					bag.put(slot, empty, 1)
+					has_empty = true
+					break
+				filled += 1
+	_share(mine)
+	if filled > 0:
+		_tell.rpc_id(peer_id, "Filled %d. Boil the water before you drink it" % filled)
+	else:
+		_tell.rpc_id(peer_id, "Your backpack is full" if has_empty else "You have no empty bottles")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_drop_backpack(place: Vector3) -> void:
+	var mine := _holder_of(multiplayer.get_remote_sender_id())
+	if not multiplayer.is_server() or not _bags.has(mine) or is_empty(mine):
+		return
+	_add_pack(place, bags_of(mine))
+	_bags[mine] = bags_of(mine).map(func(bag: Bag) -> Bag: return Bag.new(bag.data))
+	_share(mine)
+
+
 ## The first one who looks inside decides what was in there.
 @rpc("any_peer", "call_local", "reliable")
 func _ask_to_search(holder: String) -> void:
@@ -344,6 +561,8 @@ func _ask_for_everything() -> void:
 	if not multiplayer.is_server():
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
+	for holder in _packs:
+		_show_pack.rpc_id(peer_id, holder, _packs[holder].global_position)
 	for holder in _bags:
 		_receive_bags.rpc_id(peer_id, holder, _to_values(holder))
 	for number in _dropped:
@@ -375,6 +594,43 @@ func _add(holder: String, item: StringName, count: int) -> int:
 	return count
 
 
+## Starts with the last bag, which on a bike is the roll at the back.
+func _add_to_back(holder: String, item: StringName) -> bool:
+	var bags := bags_of(holder)
+	bags.reverse()
+	for bag in bags:
+		if bag.add(item, 1, false) == 0:
+			_share(holder)
+			return true
+	return false
+
+
+func _take_from(holder: String, item: StringName, count: int) -> void:
+	for bag in bags_of(holder):
+		for slot in bag.items.size():
+			if count > 0 and bag.items[slot] == item:
+				var from_here := mini(count, bag.counts[slot])
+				bag.take(slot, from_here)
+				count -= from_here
+	_share(holder)
+
+
+## The bike that is close enough to pack things onto, or empty.
+func _bike_near(peer_id: int) -> String:
+	for holder in _tanks:
+		if _is_near(peer_id, _places[holder].global_position, PACKING_REACH):
+			return holder
+	return ""
+
+
+func _add_pack(place: Vector3, bags: Array[Bag]) -> void:
+	var holder := "pack_%d" % _next_number
+	_next_number += 1
+	_show_pack.rpc(holder, place)
+	_bags[holder] = bags
+	_share(holder)
+
+
 func _add_holder(holder: String, kinds: Array[BagData]) -> void:
 	_bags[holder] = kinds.map(func(kind: BagData) -> Bag: return Bag.new(kind))
 	_share(holder)
@@ -401,6 +657,9 @@ func _is_anybody_near(place: Vector3, reach: float) -> bool:
 
 
 func _share(holder: String) -> void:
+	if _packs.has(holder) and is_empty(holder):
+		_remove_pack.rpc(holder)
+		return
 	_receive_bags.rpc(holder, _to_values(holder))
 	_show_if_empty(holder)
 	changed.emit(holder)
@@ -468,11 +727,68 @@ func _on_player_left(peer_id: int) -> void:
 	_bags.erase(holder)
 
 
+# --- Saving -------------------------------------------------------------------------
+
+## Everything but the backpacks of the players, which are saved with each player. A storage
+## that nobody has opened is left out, because nobody knows yet what is in it.
+func _world_to_values() -> Dictionary:
+	var bikes := {}
+	var storages := {}
+	var packs := []
+	for holder in _bags:
+		if _tanks.has(holder):
+			bikes[holder] = _to_values(holder)
+		elif _storages.has(holder):
+			storages[holder] = { "opened": _storages[holder]["opened"], "bags": _to_values(holder) }
+		elif _packs.has(holder):
+			packs.append({ "place": _packs[holder].global_position, "bags": _to_values(holder) })
+	var dropped := _dropped.values().map(func(thing: DroppedItem) -> Dictionary:
+		return { "item": thing.item, "count": thing.count, "place": thing.global_position })
+	return { "bikes": bikes, "storages": storages, "packs": packs, "dropped": dropped }
+
+
+## A bike or a storage that the map no longer has is left out.
+func _world_from_values(values: Dictionary) -> void:
+	var bikes: Dictionary = values.get("bikes", {})
+	for holder: String in bikes:
+		if _tanks.has(holder):
+			_bags[holder] = _from_values(bikes[holder])
+			_share(holder)
+	var storages: Dictionary = values.get("storages", {})
+	for holder: String in storages:
+		if _storages.has(holder):
+			_storages[holder]["opened"] = storages[holder]["opened"]
+			_bags[holder] = _from_values(storages[holder]["bags"])
+			_share(holder)
+	for pack: Dictionary in values.get("packs", []):
+		_add_pack(pack["place"], _from_values(pack["bags"]))
+	for thing: Dictionary in values.get("dropped", []):
+		if Items.has_item(thing["item"]):
+			_lay_down(thing["item"], thing["count"], thing["place"])
+
+
+## What is in one player's backpack, for their own save file.
+func backpack_to_values(peer_id: int) -> Array:
+	return _to_values(_holder_of(peer_id))
+
+
+func backpack_from_values(peer_id: int, values: Array) -> void:
+	_bags[_holder_of(peer_id)] = _from_values(values)
+	_share(_holder_of(peer_id))
+
+
+func _from_values(values: Array) -> Array[Bag]:
+	var bags: Array[Bag] = []
+	for bag: Array in values:
+		bags.append(Bag.from_values(bag))
+	return bags
+
+
 # --- From the host ------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_bags(holder: String, values: Array) -> void:
-	_bags[holder] = values.map(func(bag: Array) -> Bag: return Bag.from_values(bag))
+	_bags[holder] = _from_values(values)
 	_show_if_empty(holder)
 	changed.emit(holder)
 
@@ -495,9 +811,8 @@ func _show_if_empty(holder: String) -> void:
 	if not _storages.has(holder):
 		return
 	var title: String = _storages[holder]["kind"].display_name
-	var is_empty := _bags.has(holder) and bags_of(holder).all(
-			func(bag: Bag) -> bool: return range(bag.items.size()).all(bag.is_free))
-	(_places[holder] as Interactable).text = title + " (empty)" if is_empty else "Search " + title.to_lower()
+	var was_emptied := _bags.has(holder) and is_empty(holder)
+	(_places[holder] as Interactable).text = title + " (empty)" if was_emptied else "Search " + title.to_lower()
 
 
 ## Shows items on the ground, or changes how many there are.
@@ -520,5 +835,31 @@ func _remove_dropped(number: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
+func _show_pack(holder: String, place: Vector3) -> void:
+	var pack: Node3D = DROPPED_PACK.instantiate()
+	_packs[holder] = pack
+	_places[holder] = pack
+	add_child(pack)
+	pack.global_position = place
+	(pack.get_node("Handle") as Interactable).used.connect(func(_peer_id: int) -> void: _screen.open(holder))
+
+
+## Gone once everything is out of it.
+@rpc("authority", "call_local", "reliable")
+func _remove_pack(holder: String) -> void:
+	if _packs.has(holder):
+		_packs[holder].queue_free()
+		_packs.erase(holder)
+		_places.erase(holder)
+		_bags.erase(holder)
+		changed.emit(holder)
+
+
+@rpc("authority", "call_local", "reliable")
+func _use(item: StringName) -> void:
+	used.emit(Items.get_item(item))
+
+
+@rpc("authority", "call_local", "reliable")
 func _tell(text: String) -> void:
-	told.emit(text)
+	Events.player_told.emit(text)

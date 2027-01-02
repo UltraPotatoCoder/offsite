@@ -6,6 +6,7 @@ extends Panel
 signal received(slot: InventorySlot, what: Dictionary)
 signal sent(slot: InventorySlot)
 signal split(slot: InventorySlot)
+signal used(slot: InventorySlot)
 
 const SIDE := 92.0
 ## A colour for each ItemData.Category, until items have pictures.
@@ -56,6 +57,8 @@ func show_item(id: StringName, how_many: int) -> void:
 	_name.text = data.display_name
 	_count.text = str(count) if data.max_stack > 1 else ""
 	tooltip_text = "%s\n%s\n%.1f kg" % [data.display_name, data.description, data.weight * count]
+	if not data.use_text().is_empty():
+		tooltip_text += "\nDouble click to " + data.use_text()
 
 
 func carried() -> Dictionary:
@@ -68,6 +71,9 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if click.button_index == MOUSE_BUTTON_LEFT and click.shift_pressed:
 		sent.emit(self)
+		accept_event()
+	elif click.button_index == MOUSE_BUTTON_LEFT and click.double_click:
+		used.emit(self)
 		accept_event()
 	elif click.button_index == MOUSE_BUTTON_RIGHT:
 		split.emit(self)

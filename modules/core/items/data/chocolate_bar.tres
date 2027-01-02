@@ -10,3 +10,4 @@ description = "White at the edges, sweet in the middle."
 category = 1
 max_stack = 5
 weight = 0.1
+food = 15.0

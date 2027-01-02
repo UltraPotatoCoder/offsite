@@ -1,8 +1,11 @@
 class_name CapsulePlayer
 extends CharacterBody3D
-## The player, who walks, rides, falls and gets hurt. The capsule is only what bumps into
-## things: the visible body is the Survivor node.
+## The player, who walks, rides, eats, falls, gets hurt and dies. The capsule is only what
+## bumps into things: the visible body is the Survivor node.
 ## Each PC moves its own player, and the synchronizer sends it to the others.
+
+## The player on this PC stands at a river with empty bottles to fill. The level passes it on.
+signal wants_to_fill_bottles
 
 ## What the body is doing on foot. The others see it too.
 enum Stance { STAND, CROUCH, SWIM, CLIMB }
@@ -37,6 +40,11 @@ const MOUSE_SENSITIVITY := 0.003
 const MAX_HEALTH := 100.0
 const HEAL_AFTER_SECONDS := 8.0
 const HEAL_PER_SECOND := 2.0
+## What a night's sleep gives back, and what somebody has who wakes up after dying.
+const SLEEP_HEALS := 60.0
+const HEALTH_AFTER_DYING := 60.0
+## Moving faster than this on foot is running, which makes you hungry sooner.
+const TIRING_SPEED := 4.0
 ## The shortest and longest time on the ground after a fall.
 const DOWN_SECONDS := Vector2(1.8, 6.0)
 const STAND_UP_SECONDS := 0.35
@@ -47,6 +55,8 @@ const COLOURS: Array[Color] = [
 ## Tells how high the water surface is at a position. The level sets it, and without it
 ## there is no water.
 static var water_height := Callable()
+## Water at this height or lower is the salty sea, which nobody can drink. The level sets it.
+static var sea_level := -INF
 
 ## Set before the node enters the tree.
 var peer_id := 1
@@ -77,7 +87,11 @@ var flying := false
 			if is_node_ready():
 				_on_stance_changed()
 
+## Dead until [method wake_up]. The body lies where it fell. Sent to the others too.
+@export var is_dead := false
+
 var health := MAX_HEALTH
+var needs := Needs.new()
 ## From 0 to 1. Step 7 sets it from the gear you wear.
 var protection := 0.0
 
@@ -102,6 +116,7 @@ var _shape := CapsuleShape3D.new()
 @onready var _pivot: PlayerCamera = $CameraPivot
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var _interactor: PlayerInteractor = $Interactor
+@onready var _waterside: Waterside = $Waterside
 
 
 func _enter_tree() -> void:
@@ -128,6 +143,10 @@ func _ready() -> void:
 		_camera.make_current()
 		_change_health(0.0)
 		_interactor.active = true
+		_waterside.active = true
+		_waterside.drank.connect(_drink_from_river)
+		_waterside.filled_bottles.connect(wants_to_fill_bottles.emit)
+		_add_test_buttons()
 	_on_stance_changed()
 
 	_last_position = global_position
@@ -158,7 +177,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## before moving the player somewhere else: it also stops a climb.
 func look_towards(yaw: float) -> void:
 	stance = Stance.STAND
-	rotation.y = yaw
+	# A body that was thrown off a bike is not upright.
+	rotation = Vector3(0.0, yaw, 0.0)
 	_pivot.rotation.x = -0.15
 
 
@@ -334,10 +354,8 @@ func _on_stance_changed() -> void:
 
 func _process(delta: float) -> void:
 	_stance_seconds += delta
-	if is_multiplayer_authority() and health < MAX_HEALTH:
-		_seconds_since_hurt += delta
-		if _seconds_since_hurt > HEAL_AFTER_SECONDS:
-			_change_health(HEAL_PER_SECOND * delta)
+	if is_multiplayer_authority() and not is_dead:
+		_live(delta)
 
 	if is_down:
 		_seconds_down += delta
@@ -345,7 +363,8 @@ func _process(delta: float) -> void:
 			global_position = _survivor.hips_transform().origin
 			# Nobody stays lying in deep water.
 			var in_water := _depth_at(global_position) > 0.8 and _seconds_down > 0.8
-			if in_water or (_survivor.is_lying_still() and _seconds_down > DOWN_SECONDS.x) or _seconds_down > DOWN_SECONDS.y:
+			var has_rested := _survivor.is_lying_still() and _seconds_down > DOWN_SECONDS.x
+			if not is_dead and (in_water or has_rested or _seconds_down > DOWN_SECONDS.y):
 				_stand_up()
 	elif is_instance_valid(_seat):
 		global_transform = _seat.global_transform
@@ -421,21 +440,108 @@ func _set_on_foot(on_foot: bool) -> void:
 	$NameLabel.position.y = 2.1 if on_foot else 1.3
 	set_physics_process(on_foot and is_multiplayer_authority())
 	_interactor.active = on_foot and is_multiplayer_authority()
+	_waterside.active = on_foot and is_multiplayer_authority()
 	set_process_unhandled_input(is_multiplayer_authority() and not is_down)
+
+
+# --- Eating and sleeping ------------------------------------------------------------
+# Only for the player's own PC, like everything about health.
+
+## Time makes the player hungry and thirsty, and heals them when they are not.
+func _live(delta: float) -> void:
+	var runs := _seat == null and not is_down and Vector2(_seen_speed.x, _seen_speed.z).length() > TIRING_SPEED
+	_hurt(needs.pass_time(delta, Needs.RUNNING if runs else 1.0))
+	_seconds_since_hurt += delta
+	if health < MAX_HEALTH and not is_dead and _seconds_since_hurt > HEAL_AFTER_SECONDS and needs.can_heal():
+		_change_health(HEAL_PER_SECOND * delta)
+	Events.needs_changed.emit(needs.food, needs.water, needs.sick_seconds > 0.0)
+
+
+## Why using this item would be a waste now, or empty when it helps.
+func refusal(item: ItemData) -> String:
+	return needs.refusal(item, health < MAX_HEALTH)
+
+
+## Eats, drinks or uses one of an item.
+func use(item: ItemData) -> void:
+	if not is_dead:
+		needs.use(item)
+		_change_health(item.heals)
+
+
+func _drink_from_river() -> void:
+	if needs.water < Needs.FULL_ENOUGH:
+		needs.drink_from_river()
+	else:
+		Events.player_told.emit("You're not thirsty")
+
+
+## [param seconds] is how long the night would take awake.
+func sleep(seconds: float) -> void:
+	var was_sick := needs.sick_seconds > 0.0
+	needs.sleep(seconds)
+	if needs.can_heal() and not was_sick:
+		_change_health(SLEEP_HEALS)
+
+
+## Ends being dead. Move the player to where they wake up right after it.
+func wake_up() -> void:
+	is_dead = false
+	needs.wake_after_dying()
+	_seconds_since_hurt = 0.0
+	_change_health(HEALTH_AFTER_DYING - health)
+	is_down = false
+
+
+## For the save file, together with the place, which the level knows best.
+func to_values() -> Dictionary:
+	var values := needs.to_values()
+	values["health"] = health
+	return values
+
+
+## Somebody who was saved while dead has no health, and the level wakes them up.
+func from_values(values: Dictionary) -> void:
+	needs.from_values(values)
+	_change_health(values.get("health", MAX_HEALTH) - health)
+
+
+func _add_test_buttons() -> void:
+	TestMenu.add_slider(self, "Survival", "Food", 0.0, Needs.FULL,
+			func() -> float: return needs.food, func(value: float) -> void: needs.food = value)
+	TestMenu.add_slider(self, "Survival", "Water", 0.0, Needs.FULL,
+			func() -> float: return needs.water, func(value: float) -> void: needs.water = value)
+	TestMenu.add_slider(self, "Survival", "Health", 1.0, MAX_HEALTH,
+			func() -> float: return health, func(value: float) -> void: _change_health(value - health))
+	TestMenu.add_button(self, "Survival", "Get sick", needs.drink_from_river)
+	TestMenu.add_button(self, "Survival", "Die", func() -> void: _hurt(health))
 
 
 # --- Falling and health -------------------------------------------------------------
 
+## Hurts this player from outside, such as with a bite or a bullet. Call it on the host, who
+## decides what hits whom. It works for every player.
+func hurt(amount: float) -> void:
+	_get_hurt.rpc_id(peer_id, amount)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _get_hurt(amount: float) -> void:
+	# The player's own PC keeps their health, but only the host may send this.
+	if multiplayer.get_remote_sender_id() == 1:
+		_hurt(amount)
+
+
 func _on_rider_thrown(rider_id: int, speed: Vector3, impact: float) -> void:
 	if rider_id == peer_id and is_multiplayer_authority():
-		_hurt(Falls.damage(impact, protection))
 		_knock_down(speed)
+		_hurt(Falls.damage(impact, protection))
 
 
 func _land(impact: float, speed: Vector3) -> void:
-	_hurt(Falls.damage(impact, protection))
 	if impact > Falls.KNOCK_DOWN_SPEED:
 		_knock_down(speed)
+	_hurt(Falls.damage(impact, protection))
 
 
 func _knock_down(speed: Vector3) -> void:
@@ -470,11 +576,22 @@ func _on_down_changed() -> void:
 		_pivot.walk()
 
 
-## Falls alone never kill. Dying arrives in Step 5.
 func _hurt(amount: float) -> void:
-	if amount > 0.0:
+	if amount > 0.0 and not is_dead:
 		_seconds_since_hurt = 0.0
-		_change_health(-minf(amount, health - 1.0))
+		_change_health(-amount)
+		if health <= 0.0:
+			_die()
+
+
+## The body drops and stays there. The level decides what happens next, and a bike lets go
+## of its rider.
+func _die() -> void:
+	is_dead = true
+	flying = false
+	Events.player_died.emit(peer_id)
+	if not is_down:
+		_knock_down(velocity)
 
 
 func _change_health(change: float) -> void:

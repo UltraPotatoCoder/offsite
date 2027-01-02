@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://modules/core/items/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"river_water"
+display_name = "River water"
+description = "Makes you sick unless you boil it first."
+category = 2
+max_stack = 1
+weight = 1.0
+water = 50.0
+sickness = 60.0
+leaves = &"empty_bottle"
+boils_into = &"water_bottle"

@@ -10,3 +10,4 @@ description = "Take two and ride on."
 category = 3
 max_stack = 3
 weight = 0.05
+heals = 15.0

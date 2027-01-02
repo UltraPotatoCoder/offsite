@@ -10,3 +10,5 @@ description = "Flat, warm and full of sugar."
 category = 2
 max_stack = 5
 weight = 0.35
+food = 5.0
+water = 20.0

@@ -48,8 +48,8 @@ func ground_kind(place: Vector3) -> int:
 
 
 ## Keeps grass away from floors. Each one is { "place": Transform3D, "size": Vector2 }, with
-## the size along its x and z. Call it before the first frame, because grass that is already
-## there stays. There is room for 16.
+## the size along its x and z. Call it again with all of them when one is new or gone. There is
+## room for 16.
 func keep_grass_out(floors: Array[Dictionary]) -> void:
 	$Grass.keep_out(floors)
 

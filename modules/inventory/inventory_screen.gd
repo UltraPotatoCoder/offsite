@@ -4,31 +4,32 @@ extends CanvasLayer
 ## shows what Inventories knows and asks it for changes.
 
 const COLUMNS := 4
-const MESSAGE_SECONDS := 2.5
 
 var _inventories: Inventories
 ## The bags next to the backpack, or empty.
 var _other := ""
 var _slots: Array[InventorySlot] = []
-var _message_left := 0.0
 
 @onready var _window: Control = $Window
 @onready var _mine: VBoxContainer = %Mine
 @onready var _theirs: VBoxContainer = %Theirs
-@onready var _message: Label = $Message
 
 
 func setup(inventories: Inventories) -> void:
 	_inventories = inventories
 	_inventories.changed.connect(_on_changed)
-	_inventories.told.connect(_show_message)
+	# Choosing a place needs the view and the mouse.
+	_inventories.placing_asked.connect(func(_item: StringName) -> void: close())
 
 
 func _ready() -> void:
 	_window.hide()
-	_message.hide()
 	%TakeAll.pressed.connect(func() -> void: _inventories.take_all(_other))
 	%FillTank.pressed.connect(func() -> void: _inventories.fill_tank(_other))
+	%Boil.pressed.connect(func() -> void: _inventories.make_fire_and_boil())
+	Events.player_died.connect(func(_peer_id: int) -> void:
+		if _window.visible:
+			close())
 	# Letting go outside the bags drops it on the ground.
 	$Window/Background.set_drag_forwarding(Callable(),
 			func(_at: Vector2, what: Variant) -> bool: return what is Dictionary and what.has("holder"),
@@ -50,10 +51,7 @@ func _input(event: InputEvent) -> void:
 		close()
 
 
-func _process(delta: float) -> void:
-	if _message.visible:
-		_message_left -= delta
-		_message.visible = _message_left > 0.0
+func _process(_delta: float) -> void:
 	if _window.visible and not _other.is_empty() and not _inventories.can_reach(multiplayer.get_unique_id(), _other):
 		close()
 
@@ -72,6 +70,10 @@ func close() -> void:
 
 func _on_changed(holder: String) -> void:
 	if not _window.visible or (holder != _other and holder != _inventories.my_holder()):
+		return
+	# A backpack on the ground is gone once it is empty.
+	if not _other.is_empty() and _inventories.bags_of(_other).is_empty():
+		close()
 		return
 	# Another bag can have more slots.
 	if _slots.size() == _count_slots(_inventories.my_holder()) + _count_slots(_other):
@@ -92,7 +94,7 @@ func _build() -> void:
 	_add_bags(_mine, _inventories.my_holder())
 	_add_bags(_theirs, _other)
 	%TheirPanel.visible = not _other.is_empty()
-	%TakeAll.visible = _inventories.is_take_only(_other)
+	%TakeAll.visible = _inventories.is_take_only(_other) or _inventories.is_pack(_other)
 	%FillTank.visible = _inventories.has_tank(_other)
 	_refresh()
 
@@ -104,7 +106,7 @@ func _add_bags(column: VBoxContainer, holder: String) -> void:
 	var bags := _inventories.bags_of(holder)
 	for i in bags.size():
 		var heading := Label.new()
-		heading.text = bags[i].data.display_name
+		heading.text = bags[i].data.display_name + (" on the ground" if _inventories.is_pack(holder) else "")
 		column.add_child(heading)
 		var grid := GridContainer.new()
 		grid.columns = COLUMNS
@@ -116,6 +118,7 @@ func _add_bags(column: VBoxContainer, holder: String) -> void:
 			slot.received.connect(_on_received)
 			slot.sent.connect(_on_sent)
 			slot.split.connect(_on_split)
+			slot.used.connect(func(used: InventorySlot) -> void: _inventories.use(used.holder, used.at, used.item))
 			grid.add_child(slot)
 			_slots.append(slot)
 
@@ -124,6 +127,7 @@ func _refresh() -> void:
 	for slot in _slots:
 		var bag := _inventories.bags_of(slot.holder)[slot.at.x]
 		slot.show_item(bag.items[slot.at.y], bag.counts[slot.at.y])
+	%Boil.visible = _inventories.can_boil()
 
 
 func _on_received(slot: InventorySlot, what: Dictionary) -> void:
@@ -142,9 +146,3 @@ func _on_split(slot: InventorySlot) -> void:
 		if slot.count > 1 and free.holder == slot.holder and free.count == 0:
 			_inventories.move(slot.holder, slot.at, slot.item, slot.count / 2, free.holder, free.at)
 			return
-
-
-func _show_message(text: String) -> void:
-	_message.text = text
-	_message_left = MESSAGE_SECONDS
-	_message.show()

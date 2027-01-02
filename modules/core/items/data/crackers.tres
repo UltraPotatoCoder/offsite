@@ -10,3 +10,4 @@ description = "Dry, salty and five years past the date."
 category = 1
 max_stack = 5
 weight = 0.2
+food = 20.0

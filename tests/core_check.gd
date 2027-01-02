@@ -31,19 +31,28 @@ func _check_saving() -> void:
 	_expect(loaded == [state], "the same values and types come back")
 	_expect(loaded.size() == 1 and loaded[0]["bullets"] is int, "whole numbers stay whole")
 
+	_expect(SaveGame.save_player(SLOT, "me", state) == OK, "saving a player works")
+	_expect(SaveGame.load_player(SLOT, "me") == state, "a player gets the same values back")
+	_expect(SaveGame.load_player(SLOT, "somebody") == {}, "a new player has nothing yet")
+
 	var path: String = SaveGame.path_for(SLOT)
+	FileAccess.open(path, FileAccess.WRITE).store_string("broken")
+	_expect(SaveGame.load_slot(SLOT) == OK and loaded.size() == 2, "the save before a broken one is used")
+	DirAccess.remove_absolute(path + ".bak")
 	for bad in ["", "not a save", "[]", "{}", '{"format":"offsite-save","version":999}',
 			'{"format":"offsite-save","version":1,"sections":"broken"}']:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(bad)
 		file.close()
 		_expect(SaveGame.load_slot(SLOT) != OK, "a bad file is refused: %s" % bad)
-	_expect(loaded.size() == 1, "a bad file changes nothing")
+	_expect(loaded.size() == 2, "a bad file changes nothing")
 	_expect(SaveGame.load_slot("missing") == ERR_FILE_NOT_FOUND, "a missing file is reported")
 
 	SaveGame.unregister_section(&"check")
-	DirAccess.remove_absolute(path)
-	DirAccess.remove_absolute(path + ".bak")
+	var folder := path.get_base_dir()
+	for file: String in ["players/me.json", "players", "world.json"]:
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 
 
 func _check_test_menu() -> void:

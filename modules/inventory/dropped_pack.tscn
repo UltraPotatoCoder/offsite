@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://modules/art/structures/backpack.tscn" id="1"]
+[ext_resource type="Script" path="res://modules/core/interactable.gd" id="2"]
+
+[sub_resource type="SphereShape3D" id="reach"]
+radius = 1.2
+
+[node name="DroppedPack" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="Handle" type="Area3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("2")
+text = "Open backpack"
+prompt_position = Vector3(0, 0.8, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Handle"]
+shape = SubResource("reach")

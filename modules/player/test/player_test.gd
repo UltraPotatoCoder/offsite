@@ -46,6 +46,12 @@ func _ready() -> void:
 		_sign(Vector3(-8.0 + i * 3.0, height + 0.4, 12.0), "%.1f m" % height)
 
 	_add_door()
+	# In the game the level does this.
+	Events.player_died.connect(func(_peer_id: int) -> void:
+		await get_tree().create_timer(3.0).timeout
+		$Player.wake_up()
+		$Player.look_towards(0.0)
+		$Player.position = Vector3(0.0, 0.1, 0.0))
 	CapsulePlayer.water_height = _water_height
 	Motorcycle.water_height = _water_height
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

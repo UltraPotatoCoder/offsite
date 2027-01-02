@@ -38,7 +38,13 @@ horizontal_alignment = 1
 [node name="HostButton" type="Button" parent="Start/Center/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Host a game"
+text = "New game"
+
+[node name="NewGameButton" type="Button" parent="Start/Center/Rows"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "New game"
 
 [node name="Separator" type="HSeparator" parent="Start/Center/Rows"]
 layout_mode = 2
@@ -106,7 +112,8 @@ layout_mode = 2
 [node name="Controls" type="Label" parent="Playing"]
 layout_mode = 2
 text = "WASD move, Shift run, Space jump and climb, Ctrl crouch
-E use, C stand on bike, V view, Tab backpack, F bike bags, M map, Esc menu"
+E use, C stand on bike, V view, Tab backpack, F bike bags, M map, Esc menu
+In the backpack: double click to eat, drink, use or put down"
 
 [node name="Paused" type="CenterContainer" parent="."]
 visible = false
@@ -126,6 +133,11 @@ theme_override_constants/separation = 14
 unique_name_in_owner = true
 layout_mode = 2
 text = "Resume"
+
+[node name="SaveButton" type="Button" parent="Paused/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
 
 [node name="LeaveButton" type="Button" parent="Paused/Rows"]
 unique_name_in_owner = true

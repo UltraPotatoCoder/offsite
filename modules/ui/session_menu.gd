@@ -1,15 +1,19 @@
 extends CanvasLayer
-## The host and join screen, and the small panel shown while playing.
+## The start screen, for continuing, starting over and joining, and the small panel shown
+## while playing.
 
 const ADDRESS_HINT := "Your friend joins with: %s"
 const LOADING := "Loading the map..."
 
 var _player_ids: Array[int] = []
+## New game was pressed once. The second time it happens.
+var _is_sure := false
 
 @onready var _start: Control = $Start
 @onready var _address: LineEdit = %Address
 @onready var _port: SpinBox = %Port
 @onready var _host_button: Button = %HostButton
+@onready var _new_button: Button = %NewGameButton
 @onready var _join_button: Button = %JoinButton
 @onready var _status: Label = %Status
 @onready var _playing: Control = $Playing
@@ -22,9 +26,11 @@ var _player_ids: Array[int] = []
 func _ready() -> void:
 	_port.value = Net.DEFAULT_PORT
 	_host_button.pressed.connect(_host)
+	_new_button.pressed.connect(_start_over)
 	_join_button.pressed.connect(_join)
 	_address.text_submitted.connect(func(_text: String) -> void: _join())
 	%ResumeButton.pressed.connect(_set_paused.bind(false))
+	%SaveButton.pressed.connect(func() -> void: Events.save_requested.emit())
 	%LeaveButton.pressed.connect(func() -> void: Events.leave_requested.emit())
 	%QuitButton.pressed.connect(func() -> void: get_tree().quit())
 
@@ -54,6 +60,17 @@ func _host() -> void:
 	Events.host_requested.emit(int(_port.value))
 
 
+## The old world is only put aside, but nobody should do that by accident.
+func _start_over() -> void:
+	if not _is_sure:
+		_is_sure = true
+		_status.text = "This puts your old world aside. Press New game again to start over."
+	elif SaveGame.put_aside(SaveGame.slot) == OK:
+		_host()
+	else:
+		_status.text = "Your old world could not be put aside."
+
+
 func _join() -> void:
 	var address := _address.text.strip_edges()
 	if address.is_empty():
@@ -66,8 +83,7 @@ func _join() -> void:
 ## Waits until the text is on the screen, because loading the map stops the picture.
 func _show_loading() -> void:
 	_status.text = LOADING
-	_host_button.disabled = true
-	_join_button.disabled = true
+	_set_buttons_disabled(true)
 	await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -75,14 +91,16 @@ func _show_loading() -> void:
 func _on_session_starting() -> void:
 	_player_ids.clear()
 	_status.text = "Connecting..."
-	_host_button.disabled = true
-	_join_button.disabled = true
+	_set_buttons_disabled(true)
 
 
 func _on_session_started(is_host: bool) -> void:
 	_start.hide()
 	_playing.show()
 	_address_hint.visible = is_host
+	# The world belongs to the host, who also keeps it.
+	%SaveButton.visible = is_host
+	%LeaveButton.text = "Save and leave" if is_host else "Leave game"
 	if is_host:
 		var addresses := Net.local_addresses()
 		_address_hint.text = ADDRESS_HINT % (
@@ -113,9 +131,17 @@ func _show_start(message: String) -> void:
 	_test_panel.hide()
 	_start.show()
 	_status.text = message
-	_host_button.disabled = false
-	_join_button.disabled = false
+	_set_buttons_disabled(false)
+	_is_sure = false
+	var has_save := SaveGame.has_save(SaveGame.slot)
+	_host_button.text = "Continue" if has_save else "New game"
+	_new_button.visible = has_save
 	_host_button.grab_focus()
+
+
+func _set_buttons_disabled(disabled: bool) -> void:
+	for button: Button in [_host_button, _new_button, _join_button]:
+		button.disabled = disabled
 
 
 func _set_paused(paused: bool) -> void:

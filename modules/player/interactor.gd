@@ -11,6 +11,8 @@ const CHEST := Vector3(0.0, 0.9, 0.0)
 const EYES := Vector3(0.0, 1.3, 0.0)
 ## How much nearer something feels, in metres, when you look straight at it.
 const LOOKING_AT := 1.5
+## More than anything in reach can be away.
+const LAST := 100.0
 
 var active := false:
 	set(value):
@@ -75,6 +77,8 @@ func _find() -> void:
 			continue
 		var way := found.prompt_place() - global_position - CHEST
 		var distance := way.length() - LOOKING_AT * way.normalized().dot(looking)
+		if found.goes_last:
+			distance += LAST
 		if distance < nearest.get(found.action, INF) and _can_reach(found):
 			_targets[found.action] = found
 			nearest[found.action] = distance

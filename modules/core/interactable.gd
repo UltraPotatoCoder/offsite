@@ -18,6 +18,8 @@ const LAYER := 8
 @export var prompt_position := Vector3(0.0, 1.0, 0.0)
 ## Turn it off while it can't be used, such as a bike that somebody rides.
 @export var enabled := true
+## For something large that other things can be in, such as a river. They all go before it.
+@export var goes_last := false
 
 
 func _init() -> void:

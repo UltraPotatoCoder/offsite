@@ -25,6 +25,17 @@ func is_free(slot: int) -> bool:
 	return counts[slot] == 0
 
 
+func is_empty() -> bool:
+	return counts.all(func(count: int) -> bool: return count == 0)
+
+
+func count_of(item: StringName) -> int:
+	var total := 0
+	for slot in items.size():
+		total += counts[slot] if items[slot] == item else 0
+	return total
+
+
 ## Puts as many as fit into one slot. Returns how many went in.
 func put(slot: int, item: StringName, count: int) -> int:
 	if not is_free(slot) and items[slot] != item:
@@ -56,9 +67,11 @@ func to_values() -> Array:
 	return [String(data.id), items.duplicate(), counts.duplicate()]
 
 
+## Leaves out items that the game no longer has, which can be in an old save.
 static func from_values(values: Array) -> Bag:
 	var bag := Bag.new(load(FOLDER + values[0] + ".tres") as BagData)
 	for slot in mini(bag.items.size(), (values[1] as Array).size()):
-		bag.items[slot] = values[1][slot]
-		bag.counts[slot] = values[2][slot]
+		if Items.has_item(values[1][slot]):
+			bag.items[slot] = values[1][slot]
+			bag.counts[slot] = values[2][slot]
 	return bag

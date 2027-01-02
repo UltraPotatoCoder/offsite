@@ -10,3 +10,4 @@ description = "Clean, and still in its wrapper."
 category = 3
 max_stack = 5
 weight = 0.05
+heals = 25.0

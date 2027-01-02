@@ -40,8 +40,8 @@ const LOOKS: Array[Dictionary] = [
 
 ## The time of day, 0 to 24.
 var hour := START_HOUR
-## How many days have passed since the level started, with a fraction. Moving the time in the
-## test menu does not change it. Only the host's is right, because the others start later.
+## How many days have passed in this world, with a fraction. Moving the time in the test menu
+## does not change it. Only the host's is right, because the others start later.
 var days := 0.0
 
 var _since_sent := 0.0
@@ -58,7 +58,12 @@ func _ready() -> void:
 	Events.player_joined.connect(func(peer_id: int) -> void:
 		if multiplayer.is_server():
 			_set_hour.rpc_id(peer_id, hour))
+	SaveGame.register_section(&"climate", _to_values, _from_values)
 	_show_hour()
+
+
+func _exit_tree() -> void:
+	SaveGame.unregister_section(&"climate")
 
 
 func _process(delta: float) -> void:
@@ -74,6 +79,12 @@ func _process(delta: float) -> void:
 			_set_hour.rpc(hour)
 
 
+## Moves the clock on for everybody, because somebody sleeps. Only for the host.
+func pass_hours(hours: float) -> void:
+	days += hours / 24.0
+	_set_hour.rpc(fposmod(hour + hours, 24.0))
+
+
 ## Which way the sun is from here. East in the morning, high in the south at noon.
 func sun_direction(at_hour: float) -> Vector3:
 	var day := (at_hour - SUNRISE) / (SUNSET - SUNRISE)
@@ -82,6 +93,15 @@ func sun_direction(at_hour: float) -> Vector3:
 		var after := fposmod(at_hour - SUNSET, 24.0) / (24.0 - (SUNSET - SUNRISE))
 		angle = PI + after * PI
 	return Vector3(cos(angle), sin(angle) * 0.86, sin(angle) * 0.5).normalized()
+
+
+func _to_values() -> Dictionary:
+	return { "hour": hour, "days": days }
+
+
+func _from_values(values: Dictionary) -> void:
+	hour = values.get("hour", hour)
+	days = values.get("days", days)
 
 
 func _ask_for_hour(value: float) -> void:

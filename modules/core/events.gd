@@ -40,5 +40,15 @@ signal wheel_rolled(wheel: Node3D, place: Vector3, up: Vector3, speed: Vector3, 
 
 # Health, sent by the player module about the player on this PC.
 signal health_changed(health: float, max_health: float)
+## Food and water go from 0 to 100.
+signal needs_changed(food: float, water: float, is_sick: bool)
+## Sent once when the health is gone. The level wakes the player up somewhere else.
+signal player_died(peer_id: int)
+
+# For the player on this PC, sent by any module.
+## A short message to show on the screen.
+signal player_told(text: String)
+## The player wants the game saved now. Only the host has something to save.
+signal save_requested
 
 @warning_ignore_restore("unused_signal")

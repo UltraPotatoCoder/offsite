@@ -185,11 +185,17 @@ func _ready() -> void:
 	Events.riders_requested.connect(_announce_rider)
 	Events.player_left.connect(_on_player_left)
 	Events.rider_stood.connect(_on_rider_stood)
+	Events.player_died.connect(_on_player_died)
+	SaveGame.register_section(_section(), _to_values, _from_values)
 	if get_tree().get_first_node_in_group(GROUP) == self:
 		TestMenu.add_button(self, "Motorcycle", "Bring a bike to me", _bring_nearest)
 		TestMenu.add_button(self, "Motorcycle", "Fill the tank", _fill_nearest.bind(1.0))
 		TestMenu.add_button(self, "Motorcycle", "Leave 2% in the tank", _fill_nearest.bind(0.02))
 	_on_rider_changed(0)
+
+
+func _exit_tree() -> void:
+	SaveGame.unregister_section(_section())
 
 
 func is_ridden_by_me() -> bool:
@@ -415,6 +421,12 @@ func _receive_state(
 func _on_player_left(peer_id: int) -> void:
 	if multiplayer.is_server() and rider_id == peer_id:
 		rider_id = 0
+
+
+## Nobody holds on any more, so the bike falls over as in a crash, without the hit.
+func _on_player_died(peer_id: int) -> void:
+	if peer_id == rider_id and is_ridden_by_me() and not _crashed:
+		_crash(velocity, 0.0)
 
 
 ## The PC that decides where the bike is: the rider's, or the host's when parked.
@@ -723,6 +735,24 @@ func _come_back_when_lost(delta: float) -> void:
 	_seconds_in_air = 0.0 if is_on_ground() or get_slide_collision_count() > 0 else _seconds_in_air + delta
 	if _seconds_in_air > LOST_AFTER_SECONDS:
 		place_at(_last_safe)
+
+
+# --- Saving -------------------------------------------------------------------------
+
+func _section() -> StringName:
+	return StringName("motorcycle_" + name)
+
+
+func _to_values() -> Dictionary:
+	# In deep water it would be back on the bank in a moment.
+	var is_sunk := minf(_front_depth, _rear_depth) > data.wading_depth
+	return { "place": _last_dry if is_sunk else global_transform, "fuel": fuel }
+
+
+func _from_values(values: Dictionary) -> void:
+	if values.has("place"):
+		_set_place(values["place"])
+		fuel = clampf(values["fuel"], 0.0, data.tank_size)
 
 
 # --- Placing ------------------------------------------------------------------------

@@ -51,6 +51,8 @@ var _squares: Array[Vector2i] = []
 ## One for each layer.
 var _materials: Array[ShaderMaterial] = []
 var _look := ShaderMaterial.new()
+## Where nothing grows now.
+var _floors: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -108,6 +110,19 @@ func keep_out(floors: Array[Dictionary]) -> void:
 		material.set_shader_parameter("floors", places)
 		material.set_shader_parameter("floor_sizes", sizes)
 		material.set_shader_parameter("floor_count", mini(floors.size(), 16))
+	for floor_ in floors + _floors:
+		if floor_ not in floors or floor_ not in _floors:
+			_grow_again(floor_["place"].origin, floor_["size"].length() / 2.0)
+	_floors = floors
+
+
+## Fills the squares around a place again in the next frame.
+func _grow_again(place: Vector3, reach: float) -> void:
+	for i in _squares.size():
+		var size := SQUARE * (1 << (i / (SQUARES * SQUARES)))
+		var away := (Vector2(place.x, place.z) - Vector2(_squares[i]) * size).abs()
+		if maxf(away.x, away.y) < size / 2.0 + reach:
+			_squares[i] = Vector2i.MAX
 
 
 ## Makes the grass lie down where [param picture] is white. [param area] is the middle of

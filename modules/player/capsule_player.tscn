@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" path="res://modules/player/models/survivor.glb" id="3"]
 [ext_resource type="Script" path="res://modules/player/player_camera.gd" id="4"]
 [ext_resource type="Script" path="res://modules/player/interactor.gd" id="5"]
+[ext_resource type="Script" path="res://modules/player/waterside.gd" id="6"]
+[ext_resource type="Script" path="res://modules/core/interactable.gd" id="7"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.4
@@ -12,6 +14,9 @@ height = 1.8
 
 [sub_resource type="SphereShape3D" id="camera_shape"]
 radius = 0.18
+
+[sub_resource type="SphereShape3D" id="water_reach"]
+radius = 2.0
 
 [sub_resource type="SceneReplicationConfig" id="replication"]
 properties/0/path = NodePath(".:position")
@@ -32,6 +37,9 @@ properties/4/replication_mode = 1
 properties/5/path = NodePath(".:stance")
 properties/5/spawn = true
 properties/5/replication_mode = 1
+properties/6/path = NodePath(".:is_dead")
+properties/6/spawn = true
+properties/6/replication_mode = 1
 
 [node name="CapsulePlayer" type="CharacterBody3D"]
 process_priority = 1
@@ -81,6 +89,36 @@ fixed_size = true
 text = "E  Use"
 font_size = 56
 outline_size = 14
+
+[node name="Waterside" type="Node3D" parent="."]
+script = ExtResource("6")
+
+[node name="Drink" type="Area3D" parent="Waterside"]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("7")
+text = "Drink, not clean"
+prompt_position = Vector3(0, 0.35, 0)
+enabled = false
+goes_last = true
+
+[node name="Shape" type="CollisionShape3D" parent="Waterside/Drink"]
+shape = SubResource("water_reach")
+
+[node name="Fill" type="Area3D" parent="Waterside"]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("7")
+text = "Fill bottles"
+action = &"bike_bags"
+prompt_position = Vector3(0, 0.1, 0)
+enabled = false
+goes_last = true
+
+[node name="Shape" type="CollisionShape3D" parent="Waterside/Fill"]
+shape = SubResource("water_reach")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("replication")

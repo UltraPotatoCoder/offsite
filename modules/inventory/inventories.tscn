@@ -60,9 +60,18 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("panel")
 
-[node name="Mine" type="VBoxContainer" parent="Screen/Window/Center/Columns/MyPanel"]
+[node name="Column" type="VBoxContainer" parent="Screen/Window/Center/Columns/MyPanel"]
+layout_mode = 2
+
+[node name="Mine" type="VBoxContainer" parent="Screen/Window/Center/Columns/MyPanel/Column"]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="Boil" type="Button" parent="Screen/Window/Center/Columns/MyPanel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Boil the water (1 wood, 1 matches)"
 
 [node name="TheirPanel" type="PanelContainer" parent="Screen/Window/Center/Columns"]
 unique_name_in_owner = true
@@ -100,19 +109,5 @@ offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
-text = "Drag to move, drag outside to drop, Shift + click to send across, right click to split, Tab to close"
-horizontal_alignment = 1
-
-[node name="Message" type="Label" parent="Screen"]
-visible = false
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -130.0
-offset_bottom = -94.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-theme = ExtResource("3")
+text = "Double click to use, drag to move, drag outside to drop, Shift + click to send across, right click to split, Tab to close"
 horizontal_alignment = 1

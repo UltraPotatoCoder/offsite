@@ -3,8 +3,17 @@ extends Node
 ## This is the only place that decides which level is loaded.
 
 const LEVEL := preload("res://game/level.tscn")
+## The name of the save. There is one world for now.
+const SAVE := "world"
 
 var _level: Node
+
+
+## Before the menu is ready, because that shows whether there is a world to continue. The
+## checks in tests use this scene too, and they must not touch the real save.
+func _enter_tree() -> void:
+	if get_tree().current_scene == self:
+		SaveGame.slot = SAVE
 
 
 func _ready() -> void:
@@ -26,6 +35,7 @@ func _on_session_starting() -> void:
 
 func _on_session_ended(_reason: String) -> void:
 	if _level != null:
+		_level.save_game()
 		# Removed at once, so a new session can reuse the same node path.
 		remove_child(_level)
 		_level.queue_free()

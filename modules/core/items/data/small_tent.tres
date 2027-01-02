@@ -10,3 +10,4 @@ description = "Room for one, and it packs onto the bike."
 category = 8
 max_stack = 1
 weight = 2.5
+placed_scene = "res://modules/building/things/small_tent.tscn"

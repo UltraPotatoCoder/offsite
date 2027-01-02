@@ -6,7 +6,9 @@
 script = ExtResource("1")
 id = &"water_bottle"
 display_name = "Water bottle"
-description = "Holds one litre."
+description = "One litre of clean water."
 category = 2
 max_stack = 1
 weight = 1.0
+water = 50.0
+leaves = &"empty_bottle"

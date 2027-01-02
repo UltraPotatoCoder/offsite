@@ -10,3 +10,4 @@ description = "Grows wild where the fields used to be."
 category = 1
 max_stack = 10
 weight = 0.2
+food = 12.0
