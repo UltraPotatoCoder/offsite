@@ -70,9 +70,18 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("panel")
 
-[node name="Theirs" type="VBoxContainer" parent="Screen/Window/Center/Columns/TheirPanel"]
+[node name="Column" type="VBoxContainer" parent="Screen/Window/Center/Columns/TheirPanel"]
+layout_mode = 2
+
+[node name="Theirs" type="VBoxContainer" parent="Screen/Window/Center/Columns/TheirPanel/Column"]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="TakeAll" type="Button" parent="Screen/Window/Center/Columns/TheirPanel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Take everything"
 
 [node name="Hint" type="Label" parent="Screen/Window"]
 layout_mode = 1

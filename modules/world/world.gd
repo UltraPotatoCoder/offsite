@@ -47,6 +47,13 @@ func ground_kind(place: Vector3) -> int:
 	return int(found.y if found.z > 0.5 else found.x)
 
 
+## Keeps grass away from floors. Each one is { "place": Transform3D, "size": Vector2 }, with
+## the size along its x and z. Call it before the first frame, because grass that is already
+## there stays. There is room for 16.
+func keep_grass_out(floors: Array[Dictionary]) -> void:
+	$Grass.keep_out(floors)
+
+
 ## The body whose surroundings get solid ground. Normally this PC's own player. Until
 ## this is called it is the camera.
 func set_solid_around(body: Node3D) -> void:

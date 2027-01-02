@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="LootList" format=3]
+
+[ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
+
+[sub_resource type="Resource" id="canned_food"]
+script = ExtResource("2")
+item = &"canned_food"
+chance = 5.0
+most = 2
+
+[sub_resource type="Resource" id="crackers"]
+script = ExtResource("2")
+item = &"crackers"
+chance = 3.0
+most = 2
+
+[sub_resource type="Resource" id="water_bottle"]
+script = ExtResource("2")
+item = &"water_bottle"
+chance = 3.0
+most = 1
+
+[sub_resource type="Resource" id="soda_can"]
+script = ExtResource("2")
+item = &"soda_can"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="matches"]
+script = ExtResource("2")
+item = &"matches"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="knife"]
+script = ExtResource("2")
+item = &"knife"
+chance = 1.0
+most = 1
+
+[sub_resource type="Resource" id="cloth"]
+script = ExtResource("2")
+item = &"cloth"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="potato"]
+script = ExtResource("2")
+item = &"potato"
+chance = 1.0
+most = 3
+
+[resource]
+script = ExtResource("1")
+fewest = 1
+most = 4
+finds = Array[ExtResource("2")]([SubResource("canned_food"), SubResource("crackers"), SubResource("water_bottle"), SubResource("soda_can"), SubResource("matches"), SubResource("knife"), SubResource("cloth"), SubResource("potato")])

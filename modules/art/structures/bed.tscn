@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/bed_0.res" id="1_6be0s"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/bed_1.res" id="2_nq02w"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_u5nhi"]
+size = Vector3(1.1, 0.26, 2.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_aqlou"]
+size = Vector3(1.1, 0.24, 2.1)
+
+[node name="Bed" type="StaticBody3D" unique_id=2017630629]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1409305176]
+visibility_range_end = 30.0
+mesh = ExtResource("1_6be0s")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=364297505]
+visibility_range_begin = 30.0
+visibility_range_end = 80.0
+mesh = ExtResource("2_nq02w")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=536001953]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("BoxShape3D_u5nhi")
+
+[node name="Solid2" type="CollisionShape3D" parent="." unique_id=790496668]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+shape = SubResource("BoxShape3D_aqlou")

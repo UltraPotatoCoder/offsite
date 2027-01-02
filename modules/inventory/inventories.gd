@@ -1,14 +1,15 @@
 class_name Inventories
 extends Node3D
-## Everything that is carried: each player's backpack, the bags on each bike, and what
-## lies on the ground. Put inventories.tscn in a level, and see game/level.gd for the rest.
+## Everything that is carried: each player's backpack, the bags on each bike, what is in the
+## places you can search, and what lies on the ground. Put inventories.tscn in a level, and see
+## game/level.gd for the rest.
 ##
 ## Only the host changes anything. A player asks, the host checks and does it, and then
 ## sends the result to everybody. So when two players grab the same item, the first one gets
 ## it and the second request no longer fits what is in that slot.
 ##
-## A holder is a player or a bike. It has one or more bags, and a slot in them is a
-## Vector2i: which bag, and which slot.
+## A holder is a player, a bike or a storage, which is anything you can search. It has one or
+## more bags, and a slot in them is a Vector2i: which bag, and which slot.
 
 signal changed(holder: String)
 ## A short message for the player on this PC.
@@ -19,13 +20,26 @@ const BACKPACK := preload("res://modules/inventory/bags/small_backpack.tres")
 const REACH := 4.0
 ## The same for the bags on a bike, from its middle. They close when it gets further away.
 const BIKE_REACH := 2.5
+## The same for a storage, from the middle of its Interactable. A bus is long.
+const STORAGE_REACH := 5.0
+## A storage is filled again this many game days after somebody last opened it, once nobody is
+## within REFILL_DISTANCE metres.
+const REFILL_DAYS := 3.0
+const REFILL_DISTANCE := 150.0
+const REFILL_CHECK_SECONDS := 5.0
 
 ## Finds the player with a peer id, or null. The level sets it.
 var player_of := Callable()
+## Returns how many game days have passed, with a fraction. The level sets it.
+var days_passed := Callable()
 
 var _bags: Dictionary[String, Array] = {}
-## Where the bags of each bike are.
+## Where the bags of each bike and the storages are.
 var _places: Dictionary[String, Node3D] = {}
+## Each storage is { "kind": BagData, "roll": Callable, "opened": float }. On the host,
+## "opened" is the day somebody last looked inside. It only has bags once it was opened.
+var _storages: Dictionary[String, Dictionary] = {}
+var _since_refill_check := 0.0
 var _dropped: Dictionary[int, DroppedItem] = {}
 var _next_number := 1
 ## The bike that the player on this PC rides, or empty.
@@ -45,6 +59,14 @@ func _ready() -> void:
 		var count := mini(item.max_stack, 5)
 		TestMenu.add_button(self, "Items", "%d %s" % [count, item.display_name],
 				func() -> void: _ask_to_give.rpc_id(1, item.id, count))
+	TestMenu.add_button(self, "Loot", "Refill everything", func() -> void: _ask_to_refill.rpc_id(1))
+
+
+func _process(delta: float) -> void:
+	_since_refill_check += delta
+	if _since_refill_check > REFILL_CHECK_SECONDS and multiplayer.is_server():
+		_since_refill_check = 0.0
+		_refill_storages()
 
 
 ## F while riding opens the bags of that bike. On foot it goes through their Interactable.
@@ -63,6 +85,17 @@ func add_bike(bike_name: String, bags: BikeBags) -> void:
 		_add_holder(holder, bags.bags)
 
 
+## Something to search. Call it on every PC, with the same name on each. [param kind] is the
+## name of a file in bags. [param roll] returns what is inside, as a list of
+## { "item": StringName, "count": int }. Only the host calls it, when somebody looks inside.
+func add_storage(storage_name: String, handle: Interactable, kind: StringName, roll: Callable) -> void:
+	var holder := "storage_" + storage_name
+	_places[holder] = handle
+	_storages[holder] = { "kind": load(Bag.FOLDER + kind + ".tres"), "roll": roll, "opened": 0.0 }
+	handle.used.connect(func(_peer_id: int) -> void: _ask_to_search.rpc_id(1, holder))
+	_show_if_empty(holder)
+
+
 func my_holder() -> String:
 	return _holder_of(multiplayer.get_unique_id())
 
@@ -77,7 +110,13 @@ func bags_of(holder: String) -> Array[Bag]:
 func can_reach(peer_id: int, holder: String) -> bool:
 	if holder == _holder_of(peer_id):
 		return true
-	return _places.has(holder) and _is_near(peer_id, _places[holder].global_position, BIKE_REACH)
+	var reach := STORAGE_REACH if _storages.has(holder) else BIKE_REACH
+	return _places.has(holder) and _is_near(peer_id, _places[holder].global_position, reach)
+
+
+## Whether these bags are loot, so that nothing can be put in.
+func is_take_only(holder: String) -> bool:
+	return _storages.has(holder) and _storages[holder]["kind"].take_only
 
 
 ## Gives a holder another bag in place of one it has, with everything that was in it.
@@ -108,6 +147,11 @@ func send(holder: String, at: Vector2i, item: StringName, to_holder: String) -> 
 	_ask_to_send.rpc_id(1, holder, at, item, to_holder)
 
 
+## Takes everything that fits in the backpack.
+func take_all(holder: String) -> void:
+	_ask_to_take_all.rpc_id(1, holder)
+
+
 ## Puts items on the ground in front of the player.
 func drop(holder: String, at: Vector2i, item: StringName, count: int) -> void:
 	var player: Node3D = player_of.call(multiplayer.get_unique_id())
@@ -126,7 +170,11 @@ func _ask_to_move(holder: String, at: Vector2i, item: StringName, count: int, to
 	if from_bag == null or to_bag == null or count <= 0 or (from_bag == to_bag and at == to):
 		return
 	count = mini(count, from_bag.counts[at.y])
-	if to_bag.is_free(to.y) or to_bag.items[to.y] == item:
+	var fits := to_bag.is_free(to.y) or to_bag.items[to.y] == item
+	if to_bag.data.take_only or (from_bag.data.take_only and not fits):
+		_tell.rpc_id(multiplayer.get_remote_sender_id(), "You can't put things in here")
+		return
+	if fits:
 		from_bag.take(at.y, to_bag.put(to.y, item, count))
 	elif count == from_bag.counts[at.y]:
 		# A different item: they change places.
@@ -145,6 +193,9 @@ func _ask_to_send(holder: String, at: Vector2i, item: StringName, to_holder: Str
 	var peer_id := multiplayer.get_remote_sender_id()
 	if bag == null or holder == to_holder or not can_reach(peer_id, to_holder):
 		return
+	if is_take_only(to_holder):
+		_tell.rpc_id(peer_id, "You can't put things in here")
+		return
 	var count := bag.counts[at.y]
 	var left := _add(to_holder, item, count)
 	bag.take(at.y, count - left)
@@ -152,6 +203,43 @@ func _ask_to_send(holder: String, at: Vector2i, item: StringName, to_holder: Str
 	_share(to_holder)
 	if left > 0:
 		_tell.rpc_id(peer_id, "No room for more")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_take_all(holder: String) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	var mine := _holder_of(peer_id)
+	if not multiplayer.is_server() or holder == mine or not _bags.has(mine) or not can_reach(peer_id, holder):
+		return
+	var total_left := 0
+	for bag in bags_of(holder):
+		for slot in bag.items.size():
+			if not bag.is_free(slot):
+				var left := _add(mine, bag.items[slot], bag.counts[slot])
+				bag.take(slot, bag.counts[slot] - left)
+				total_left += left
+	_share(holder)
+	_share(mine)
+	if total_left > 0:
+		_tell.rpc_id(peer_id, "Your backpack is full")
+
+
+## The first one who looks inside decides what was in there.
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_search(holder: String) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not _storages.has(holder) or not can_reach(peer_id, holder):
+		return
+	var storage := _storages[holder]
+	if not _bags.has(holder):
+		var bag := Bag.new(storage["kind"])
+		for find: Dictionary in storage["roll"].call():
+			var left := bag.add(find["item"], find["count"], true)
+			bag.add(find["item"], left, false)
+		_bags[holder] = [bag]
+		_share(holder)
+	storage["opened"] = _today()
+	_open_storage.rpc_id(peer_id, holder)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -197,6 +285,17 @@ func _ask_to_give(item: StringName, count: int) -> void:
 	_share(holder)
 
 
+## Only for the test menu.
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_refill() -> void:
+	if not multiplayer.is_server() or not OS.is_debug_build():
+		return
+	for holder in _storages:
+		if _bags.has(holder):
+			_empty_storage.rpc(holder)
+	_tell.rpc_id(multiplayer.get_remote_sender_id(), "Everything can be searched again")
+
+
 ## From somebody who just joined.
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_for_everything() -> void:
@@ -239,8 +338,29 @@ func _add_holder(holder: String, kinds: Array[BagData]) -> void:
 	_share(holder)
 
 
+## Forgets what was in storages that nobody has visited for a while. The next one who looks
+## inside finds something new.
+func _refill_storages() -> void:
+	for holder in _storages:
+		if _bags.has(holder) and _today() - _storages[holder]["opened"] >= REFILL_DAYS \
+				and not _is_anybody_near(_places[holder].global_position, REFILL_DISTANCE):
+			_empty_storage.rpc(holder)
+
+
+func _today() -> float:
+	return days_passed.call() if days_passed.is_valid() else 0.0
+
+
+func _is_anybody_near(place: Vector3, reach: float) -> bool:
+	for peer_id: int in [multiplayer.get_unique_id()] + Array(multiplayer.get_peers()):
+		if _is_near(peer_id, place, reach):
+			return true
+	return false
+
+
 func _share(holder: String) -> void:
 	_receive_bags.rpc(holder, _to_values(holder))
+	_show_if_empty(holder)
 	changed.emit(holder)
 
 
@@ -311,7 +431,31 @@ func _on_player_left(peer_id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_bags(holder: String, values: Array) -> void:
 	_bags[holder] = values.map(func(bag: Array) -> Bag: return Bag.from_values(bag))
+	_show_if_empty(holder)
 	changed.emit(holder)
+
+
+@rpc("authority", "call_local", "reliable")
+func _open_storage(holder: String) -> void:
+	_screen.open(holder)
+
+
+## Nobody knows what is inside any more.
+@rpc("authority", "call_local", "reliable")
+func _empty_storage(holder: String) -> void:
+	_bags.erase(holder)
+	_show_if_empty(holder)
+	changed.emit(holder)
+
+
+## The text at a storage says so when somebody has already taken everything.
+func _show_if_empty(holder: String) -> void:
+	if not _storages.has(holder):
+		return
+	var title: String = _storages[holder]["kind"].display_name
+	var is_empty := _bags.has(holder) and bags_of(holder).all(
+			func(bag: Bag) -> bool: return range(bag.items.size()).all(bag.is_free))
+	(_places[holder] as Interactable).text = title + " (empty)" if is_empty else "Search " + title.to_lower()
 
 
 ## Shows items on the ground, or changes how many there are.

@@ -93,6 +93,23 @@ func _ready() -> void:
 			_squares.append(Vector2i.MAX)
 
 
+## Nothing grows on these floors. See World.keep_grass_out.
+func keep_out(floors: Array[Dictionary]) -> void:
+	var places := PackedVector4Array()
+	var sizes := PackedVector2Array()
+	for floor_ in floors:
+		var place: Transform3D = floor_["place"]
+		places.append(Vector4(place.origin.x, place.origin.z, place.basis.x.x, place.basis.x.z))
+		sizes.append(floor_["size"] / 2.0)
+	# The shader has room for 16.
+	places.resize(16)
+	sizes.resize(16)
+	for material in _materials:
+		material.set_shader_parameter("floors", places)
+		material.set_shader_parameter("floor_sizes", sizes)
+		material.set_shader_parameter("floor_count", mini(floors.size(), 16))
+
+
 ## Makes the grass lie down where [param picture] is white. [param area] is the middle of
 ## the picture in the world, x and z, and then its width in metres.
 func press_down(picture: Texture2D, area: Vector3) -> void:

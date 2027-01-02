@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/shelf_0.res" id="1_smaxj"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/shelf_1.res" id="2_8vhr7"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_k71f3"]
+size = Vector3(1.6, 1.9, 0.46)
+
+[node name="Shelf" type="StaticBody3D" unique_id=838446286]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=476046064]
+visibility_range_end = 30.0
+mesh = ExtResource("1_smaxj")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1998175213]
+visibility_range_begin = 30.0
+visibility_range_end = 80.0
+mesh = ExtResource("2_8vhr7")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=90912967]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+shape = SubResource("BoxShape3D_k71f3")

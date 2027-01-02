@@ -8,6 +8,7 @@ const COLUMNS := 2
 var _sliders: Array[Dictionary] = []
 
 @onready var _rows: VBoxContainer = %Rows
+@onready var _scroll: ScrollContainer = %Scroll
 @onready var _facts: Label = %Facts
 
 
@@ -23,6 +24,8 @@ func _process(_delta: float) -> void:
 	if camera != null:
 		var place := camera.global_position
 		_facts.text = "%d frames per second\nx %d, z %d, height %d m" % [Engine.get_frames_per_second(), place.x, place.z, place.y]
+	# As tall as the list, or as the screen when the list is longer.
+	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, get_viewport_rect().size.y - 150.0)
 	# Sliders follow the real value while the menu is open, without setting it again.
 	for row in _sliders:
 		var value: float = row["entry"]["value"].call()
@@ -56,7 +59,6 @@ func _rebuild() -> void:
 				var button := Button.new()
 				button.text = entry["label"]
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				# Small enough for the whole list to fit on the screen.
 				button.add_theme_font_size_override("font_size", 15)
 				button.pressed.connect(entry["action"])
 				grid.add_child(button)

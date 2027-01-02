@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/workbench_0.res" id="1_d4red"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/workbench_1.res" id="2_mp6bq"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_10ut8"]
+size = Vector3(2, 0.94, 0.72)
+
+[node name="Workbench" type="StaticBody3D" unique_id=674225993]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=793325742]
+visibility_range_end = 30.0
+mesh = ExtResource("1_d4red")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=302754434]
+visibility_range_begin = 30.0
+visibility_range_end = 80.0
+mesh = ExtResource("2_mp6bq")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=950681829]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.47, 0)
+shape = SubResource("BoxShape3D_10ut8")

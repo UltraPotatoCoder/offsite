@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/tractor_0.res" id="1_62gc4"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/tractor_1.res" id="2_tiwd5"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3v5ms"]
+size = Vector3(1.6, 1.4, 1.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_y8i17"]
+size = Vector3(1.95, 1.6, 1.7)
+
+[node name="Tractor" type="StaticBody3D" unique_id=1280180342]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1888803395]
+visibility_range_end = 70.0
+mesh = ExtResource("1_62gc4")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1412086503]
+visibility_range_begin = 70.0
+visibility_range_end = 420.0
+mesh = ExtResource("2_tiwd5")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=1030423330]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, -1)
+shape = SubResource("BoxShape3D_3v5ms")
+
+[node name="Solid2" type="CollisionShape3D" parent="." unique_id=725800642]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0.75)
+shape = SubResource("BoxShape3D_y8i17")

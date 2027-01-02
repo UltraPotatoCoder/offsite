@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="LootList" format=3]
+
+[ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
+
+[sub_resource type="Resource" id="cloth"]
+script = ExtResource("2")
+item = &"cloth"
+chance = 6.0
+most = 4
+
+[sub_resource type="Resource" id="bandage"]
+script = ExtResource("2")
+item = &"bandage"
+chance = 3.0
+most = 2
+
+[sub_resource type="Resource" id="painkillers"]
+script = ExtResource("2")
+item = &"painkillers"
+chance = 3.0
+most = 1
+
+[sub_resource type="Resource" id="duct_tape"]
+script = ExtResource("2")
+item = &"duct_tape"
+chance = 1.0
+most = 1
+
+[sub_resource type="Resource" id="chocolate_bar"]
+script = ExtResource("2")
+item = &"chocolate_bar"
+chance = 1.0
+most = 1
+
+[sub_resource type="Resource" id="small_tent"]
+script = ExtResource("2")
+item = &"small_tent"
+chance = 0.3
+most = 1
+
+[resource]
+script = ExtResource("1")
+fewest = 1
+most = 4
+finds = Array[ExtResource("2")]([SubResource("cloth"), SubResource("bandage"), SubResource("painkillers"), SubResource("duct_tape"), SubResource("chocolate_bar"), SubResource("small_tent")])

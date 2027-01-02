@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/crate_0.res" id="1_c1yam"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/crate_1.res" id="2_5pfun"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dkt5l"]
+size = Vector3(0.96, 0.68, 0.66)
+
+[node name="Crate" type="StaticBody3D" unique_id=1523554079]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=707232360]
+visibility_range_end = 40.0
+mesh = ExtResource("1_c1yam")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1911125042]
+visibility_range_begin = 40.0
+visibility_range_end = 160.0
+mesh = ExtResource("2_5pfun")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=1679060402]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
+shape = SubResource("BoxShape3D_dkt5l")

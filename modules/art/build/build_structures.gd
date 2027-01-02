@@ -1,9 +1,11 @@
 extends SceneTree
-## Makes the ruins: buildings, the fuel station, the water tower, the Ferris wheel, wrecks
-## and street furniture. Each becomes one scene with a detailed model for close by, a
+## Makes the ruins: buildings, the fuel station, the house and the farm with what stands in
+## them, the water tower, the Ferris wheel, wrecks and street furniture. Each becomes one scene with a detailed model for close by, a
 ## simple one for far away, and solid shapes to bump into.
 ##
 ##   godot --path . --script res://modules/art/build/build_structures.gd
+##
+## Add names after -- to make only those, such as "-- house barn".
 
 const Kit := preload("res://modules/art/mesh_kit.gd")
 const FOLDER := "res://modules/art/structures/"
@@ -19,6 +21,8 @@ const STEEL := Color("6d6f6c")
 const CREAM := Color("d9ccae")
 const TYRE := Color("2a2a29")
 const GLASS := Color("2f3a3e")
+const WOOD := Color("86694a")
+const STRAW := Color("b99a52")
 
 ## "near" is where the detailed model takes over, "far" is where even the simple one goes.
 const LIST: Array[Dictionary] = [
@@ -44,6 +48,21 @@ const LIST: Array[Dictionary] = [
 	{ "name": "banner", "near": 200.0, "far": 1500.0 },
 	{ "name": "rock_wall", "near": 200.0, "far": 2500.0 },
 	{ "name": "flat_rocks", "near": 90.0, "far": 500.0 },
+	{ "name": "house", "near": 160.0, "far": 2500.0 },
+	{ "name": "barn", "near": 200.0, "far": 3000.0 },
+	{ "name": "silo", "near": 160.0, "far": 4000.0 },
+	{ "name": "truck", "near": 90.0, "far": 700.0 },
+	{ "name": "tractor", "near": 70.0, "far": 420.0 },
+	{ "name": "fence", "near": 60.0, "far": 250.0 },
+	{ "name": "hay_bale", "near": 40.0, "far": 160.0 },
+	{ "name": "crate", "near": 40.0, "far": 160.0 },
+	{ "name": "shelf", "near": 30.0, "far": 80.0 },
+	{ "name": "counter", "near": 30.0, "far": 80.0 },
+	{ "name": "cupboard", "near": 30.0, "far": 80.0 },
+	{ "name": "wardrobe", "near": 30.0, "far": 80.0 },
+	{ "name": "workbench", "near": 30.0, "far": 80.0 },
+	{ "name": "table", "near": 30.0, "far": 80.0 },
+	{ "name": "bed", "near": 30.0, "far": 80.0 },
 ]
 
 var _materials: Dictionary[String, Material] = {}
@@ -54,8 +73,10 @@ var _solids: Array[Dictionary] = []
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	_make_materials()
+	var only := OS.get_cmdline_user_args()
 	for entry in LIST:
-		_make(entry)
+		if only.is_empty() or entry["name"] in only:
+			_make(entry)
 	quit()
 
 
@@ -107,6 +128,10 @@ func _make_materials() -> void:
 		"metal": {
 			"brush_size": 3.5, "tone_strength": 0.40, "drip_strength": 0.75, "moss": 0.16, "roughness_value": 0.72,
 			"drip_colour": Color("6e3820"),
+		},
+		"wood": {
+			"brush_size": 3.0, "tone_strength": 0.5, "drip_strength": 0.45, "crack_strength": 0.5, "moss": 0.22,
+			"drip_colour": Color("4a3a2b"),
 		},
 		"stone": {
 			"brush_size": 8.0, "tone_strength": 0.5, "drip_strength": 0.12, "crack_strength": 0.3, "moss": 0.55,
@@ -264,6 +289,296 @@ func _building_solids(tops: Dictionary, wide: int, deep: int, corner: Vector3) -
 			x = last + 1
 
 
+## A wall along x that stands on "place", with holes in it. A hole is measured from the middle
+## of the bottom edge. The holes go from left to right.
+func _wall(kit: Kit, part: String, place: Transform3D, size: Vector3, colour: Color, holes: Array[Rect2] = []) -> void:
+	var left := -size.x / 2.0
+	for hole in holes:
+		_wall_piece(kit, part, place, Rect2(left, 0.0, hole.position.x - left, size.y), size.z, colour)
+		_wall_piece(kit, part, place, Rect2(hole.position.x, 0.0, hole.size.x, hole.position.y), size.z, colour)
+		_wall_piece(kit, part, place, Rect2(hole.position.x, hole.end.y, hole.size.x, size.y - hole.end.y), size.z, colour)
+		left = hole.end.x
+	_wall_piece(kit, part, place, Rect2(left, 0.0, size.x / 2.0 - left, size.y), size.z, colour)
+
+
+func _wall_piece(kit: Kit, part: String, place: Transform3D, piece: Rect2, thick: float, colour: Color) -> void:
+	if piece.size.x > 0.01 and piece.size.y > 0.01:
+		var middle := piece.get_center()
+		_solid_box(kit, part, place * _at(Vector3(middle.x, middle.y, 0)), Vector3(piece.size.x, piece.size.y, thick), colour, 0.0)
+
+
+## A frame around a hole in a wall, with a bar down the middle.
+func _window(kit: Kit, place: Transform3D, hole: Rect2, thick: float, colour: Color) -> void:
+	if kit.simple:
+		return
+	var middle := hole.get_center()
+	for side: float in [-1.0, 1.0]:
+		kit.box("wood", place * _at(Vector3(middle.x, middle.y + side * hole.size.y / 2.0, 0)), Vector3(hole.size.x + 0.14, 0.1, thick), colour, 0.02)
+		kit.box("wood", place * _at(Vector3(middle.x + side * hole.size.x / 2.0, middle.y, 0)), Vector3(0.1, hole.size.y, thick), colour, 0.02)
+	kit.box("wood", place * _at(Vector3(middle.x, middle.y, 0)), Vector3(0.06, hole.size.y, 0.06), colour, 0.0)
+
+
+## Steps going down from "place" towards +z. You walk up a hidden slope, so nobody gets stuck on
+## an edge. They go deep enough to reach the ground where it is lower.
+func _steps(kit: Kit, place: Transform3D, wide: float, drop: float, long: float, colour := CONCRETE) -> void:
+	var count := maxi(roundi(drop / 0.2), 2)
+	for i in count:
+		var tall := drop - i * drop / count
+		kit.box("concrete", place * _at(Vector3(0, -drop + tall / 2.0 - 0.02, (i + 0.5) * long / count)), Vector3(wide, tall, long / count), colour, 0.02)
+	_slope(place, wide, drop, long)
+
+
+## Only the solid part: its upper side goes from "place" down towards +z.
+func _slope(place: Transform3D, wide: float, drop: float, long: float) -> void:
+	var angle := atan2(drop, long)
+	var middle := Vector3(0, -drop / 2.0, long / 2.0) - Vector3(0, cos(angle), sin(angle)) * 0.15
+	_solid(place * _at(middle, Vector3(angle, 0, 0)), Vector3(wide, 0.3, Vector2(drop, long).length()))
+
+
+## A roof with two sides and the walls under its ends. The ridge runs along x, and "place" is
+## the middle at the height of the walls.
+func _gable_roof(kit: Kit, place: Transform3D, size: Vector3, edge: float, part: String, colour: Color, wall_part: String, wall: Color) -> void:
+	var angle := atan2(size.y, size.z / 2.0)
+	var out := size.z / 2.0 + edge
+	for side: float in [-1.0, 1.0]:
+		var middle := Vector3(0, size.y - tan(angle) * out / 2.0 + 0.1, side * out / 2.0)
+		_solid_box(kit, part, place * _at(middle, Vector3(side * angle, 0, 0)), Vector3(size.x + edge * 2.0, 0.14, out / cos(angle)), colour, 0.03)
+		if not kit.simple:
+			for i in int(size.x + edge * 2.0):
+				var x := i + 0.5 - (size.x + edge * 2.0) / 2.0
+				kit.box(part, place * _at(middle + Vector3(x, 0.08, 0), Vector3(side * angle, 0, 0)), Vector3(0.07, 0.07, out / cos(angle) - 0.05), colour.darkened(0.08), 0.0)
+		var x := side * (size.x / 2.0 - 0.1)
+		var outlines: Array[PackedVector3Array] = []
+		for end: float in [x - 0.1, x + 0.1]:
+			outlines.append(PackedVector3Array([Vector3(end, 0, -size.z / 2.0), Vector3(end, 0, size.z / 2.0), Vector3(end, size.y, 0)]))
+		kit.loft(wall_part, place, outlines, wall)
+	kit.box(part, place * _at(Vector3(0, size.y + 0.16, 0)), Vector3(size.x + edge * 2.0, 0.14, 0.4), colour.darkened(0.15), 0.03)
+
+
+# ---------------------------------------------------------------- house and farm
+
+## Faces +z. The floor is 0.35 m up, and the concrete under it goes 2 m down, for slopes.
+func _house(kit: Kit) -> void:
+	const WIDE := 12.0
+	const DEEP := 8.0
+	const HIGH := 2.8
+	const UP := 0.35
+	var plaster := CREAM.darkened(0.12)
+	_solid_box(kit, "concrete", _at(Vector3(0, UP - 1.2, 0)), Vector3(WIDE + 0.3, 2.4, DEEP + 0.3), DARK_CONCRETE, 0.06)
+	kit.box("wood", _at(Vector3(0, UP, 0)), Vector3(WIDE - 0.4, 0.04, DEEP - 0.4), WOOD.darkened(0.1), 0.0)
+	var front := _at(Vector3(0, UP, DEEP / 2.0 - 0.1))
+	var back := _at(Vector3(0, UP, -DEEP / 2.0 + 0.1))
+	var front_holes: Array[Rect2] = [Rect2(-5.2, 0.9, 1.8, 1.3), Rect2(-2.2, 0.0, 1.3, 2.2), Rect2(-0.4, 0.9, 1.4, 1.3), Rect2(2.9, 0.9, 1.8, 1.3)]
+	var back_holes: Array[Rect2] = [Rect2(-4.3, 1.15, 1.5, 1.1), Rect2(3.0, 0.9, 1.5, 1.3)]
+	_wall(kit, "concrete", front, Vector3(WIDE, HIGH, 0.2), plaster, front_holes)
+	_wall(kit, "concrete", back, Vector3(WIDE, HIGH, 0.2), plaster, back_holes)
+	for hole in front_holes:
+		if hole.position.y > 0.0:
+			_window(kit, front, hole, 0.26, WOOD)
+	for hole in back_holes:
+		_window(kit, back, hole, 0.26, WOOD)
+	for side: float in [-1.0, 1.0]:
+		var place := _at(Vector3(side * (WIDE / 2.0 - 0.1), UP, 0), Vector3(0, PI / 2.0, 0))
+		var hole := Rect2(-0.8, 0.9, 1.6, 1.3)
+		_wall(kit, "concrete", place, Vector3(DEEP - 0.4, HIGH, 0.2), plaster, [hole])
+		_window(kit, place, hole, 0.26, WOOD)
+	# The bedroom is on the right, with its doorway near the front.
+	_wall(kit, "concrete", _at(Vector3(1.6, UP, 0), Vector3(0, PI / 2.0, 0)), Vector3(DEEP - 0.4, HIGH, 0.14), plaster.darkened(0.06), [Rect2(-3.3, 0.0, 1.2, 2.2)])
+	# The door hangs open.
+	kit.box("wood", _at(Vector3(-2.75, UP + 1.08, DEEP / 2.0 + 0.42), Vector3(0, 1.15, 0)), Vector3(1.2, 2.12, 0.06), RED.darkened(0.25), 0.02)
+	_solid_box(kit, "concrete", _at(Vector3(0, UP + HIGH + 0.06, 0)), Vector3(WIDE - 0.02, 0.12, DEEP - 0.02), plaster.darkened(0.1), 0.0)
+	_gable_roof(kit, _at(Vector3(0, UP + HIGH + 0.1, 0)), Vector3(WIDE, 2.1, DEEP), 0.6, "metal", RUST.lightened(0.06), "concrete", plaster)
+	_solid_box(kit, "concrete", _at(Vector3(3.8, UP + HIGH + 1.9, -1.6)), Vector3(0.8, 2.6, 0.8), RUST.darkened(0.2), 0.05)
+	# A small roof over the door.
+	for x: float in [-2.75, -0.35]:
+		kit.box("wood", _at(Vector3(x, UP + 0.4, DEEP / 2.0 + 1.5)), Vector3(0.14, 3.8, 0.14), WOOD, 0.02)
+		_solid(_at(Vector3(x, UP + 0.4, DEEP / 2.0 + 1.5)), Vector3(0.14, 3.8, 0.14))
+	kit.box("metal", _at(Vector3(-1.55, UP + 2.5, DEEP / 2.0 + 0.85), Vector3(0.18, 0, 0)), Vector3(3.0, 0.1, 1.9), RUST, 0.02)
+	_steps(kit, _at(Vector3(-1.55, UP, DEEP / 2.0 + 0.14)), 1.9, 1.4, 3.1)
+	for side: float in [-1.0, 1.0]:
+		var z := side * (DEEP / 2.0 + 0.62)
+		kit.ivy(Vector3(-WIDE / 2.0, UP + HIGH - 0.1, z), Vector3(WIDE / 2.0, UP + HIGH - 0.1, z), Vector3(0, 0, side), 1.5, 1.0)
+		kit.ivy(Vector3(side * (WIDE / 2.0 + 0.35), UP + HIGH, DEEP / 2.0), Vector3(side * (WIDE / 2.0 + 0.35), UP + HIGH, -DEEP / 2.0), Vector3(side, 0, 0), 2.6, 1.3)
+
+
+## Faces +z, with room for a bike to ride in.
+func _barn(kit: Kit) -> void:
+	const WIDE := 10.0
+	const DEEP := 15.0
+	const HIGH := 4.2
+	const UP := 0.25
+	var paint := RED.lerp(WOOD, 0.35)
+	_solid_box(kit, "concrete", _at(Vector3(0, UP - 1.2, 0)), Vector3(WIDE + 0.3, 2.4, DEEP + 0.3), DARK_CONCRETE, 0.06)
+	_wall(kit, "wood", _at(Vector3(0, UP, DEEP / 2.0 - 0.1)), Vector3(WIDE, HIGH, 0.2), paint, [Rect2(-2.2, 0.0, 4.4, 3.5)])
+	_wall(kit, "wood", _at(Vector3(0, UP, -DEEP / 2.0 + 0.1)), Vector3(WIDE, HIGH, 0.2), paint, [Rect2(2.4, 0.0, 1.3, 2.3)])
+	for side: float in [-1.0, 1.0]:
+		var place := _at(Vector3(side * (WIDE / 2.0 - 0.1), UP, 0), Vector3(0, PI / 2.0, 0))
+		# Windows, and a gap where boards have come off.
+		_wall(kit, "wood", place, Vector3(DEEP - 0.4, HIGH, 0.2), paint,
+				[Rect2(-5.4, 1.6, 1.3, 1.1), Rect2(-0.6, 1.6, 1.3, 1.1), Rect2(3.0, 0.7, 0.5, 2.6), Rect2(4.6, 1.6, 1.3, 1.1)])
+	_gable_roof(kit, _at(Vector3(0, UP + HIGH, 0), Vector3(0, PI / 2.0, 0)), Vector3(DEEP, 3.2, WIDE), 0.6, "metal", STEEL.lerp(RUST, 0.35), "wood", paint)
+	if not kit.simple:
+		# Boards and pale edges on the outside, and beams inside.
+		for end: float in [-1.0, 1.0]:
+			for x: float in [-4.4, -3.5, -2.7, 2.7, 3.5, 4.4]:
+				if end < 0.0 and absf(x - 3.05) < 0.8:
+					continue
+				kit.box("wood", _at(Vector3(x, UP + HIGH / 2.0, end * (DEEP / 2.0 + 0.02))), Vector3(0.08, HIGH, 0.06), paint.darkened(0.18), 0.0)
+		for side: float in [-1.0, 1.0]:
+			kit.box("wood", _at(Vector3(side * 2.28, UP + 1.75, DEEP / 2.0 + 0.03)), Vector3(0.2, 3.5, 0.1), CREAM, 0.02)
+			for z: float in [-1.0, 1.0]:
+				kit.box("wood", _at(Vector3(side * (WIDE / 2.0 + 0.01), UP + HIGH / 2.0, z * (DEEP / 2.0 - 0.02))), Vector3(0.24, HIGH, 0.24), CREAM.darkened(0.08), 0.03)
+			# One half of the door leans beside the opening.
+			if side > 0.0:
+				var door := _at(Vector3(3.9, UP + 1.5, DEEP / 2.0 + 0.45), Vector3(-0.16, 0.0, 0.05))
+				kit.box("wood", door, Vector3(2.1, 3.3, 0.1), paint.lightened(0.05), 0.02)
+				for lean: float in [-1.0, 1.0]:
+					kit.box("wood", door * _at(Vector3(0, 0, 0.07), Vector3(0, 0, lean * 0.99)), Vector3(3.6, 0.16, 0.05), CREAM, 0.0)
+		kit.box("wood", _at(Vector3(0, UP + 3.6, DEEP / 2.0 + 0.03)), Vector3(4.76, 0.2, 0.1), CREAM, 0.02)
+		for z: float in [-4.6, 0.0, 4.6]:
+			kit.box("wood", _at(Vector3(0, UP + HIGH - 0.1, z)), Vector3(WIDE - 0.4, 0.26, 0.22), WOOD.darkened(0.2), 0.03)
+			for side: float in [-1.0, 1.0]:
+				kit.box("wood", _at(Vector3(side * (WIDE / 2.0 - 0.3), UP + HIGH / 2.0, z)), Vector3(0.22, HIGH, 0.22), WOOD.darkened(0.2), 0.03)
+	_steps(kit, _at(Vector3(3.05, UP, -DEEP / 2.0 - 0.14), Vector3(0, PI, 0)), 1.7, 1.4, 3.1)
+	# A ramp for the big door.
+	var ramp := atan2(1.4, 5.5)
+	kit.box("concrete", _at(Vector3(0, UP - 0.7, DEEP / 2.0 + 0.14 + 2.75) - Vector3(0, cos(ramp), sin(ramp)) * 0.15, Vector3(ramp, 0, 0)),
+			Vector3(4.8, 0.3, Vector2(1.4, 5.5).length()), CONCRETE, 0.04)
+	_slope(_at(Vector3(0, UP, DEEP / 2.0 + 0.14)), 4.8, 1.4, 5.5)
+	for side: float in [-1.0, 1.0]:
+		kit.ivy(Vector3(side * (WIDE / 2.0 + 0.6), UP + HIGH - 0.3, DEEP / 2.0), Vector3(side * (WIDE / 2.0 + 0.6), UP + HIGH - 0.3, -DEEP / 2.0), Vector3(side, 0, 0), 2.6, 1.2)
+	kit.ivy(Vector3(-4.9, UP + 4.4, DEEP / 2.0 + 0.1), Vector3(-2.4, UP + 5.8, DEEP / 2.0 + 0.1), Vector3.BACK, 2.8, 1.6)
+
+
+func _silo(kit: Kit) -> void:
+	const RADIUS := 2.5
+	const HIGH := 11.0
+	kit.tube("metal", PackedVector3Array([Vector3(0, -2, 0), Vector3(0, HIGH, 0), Vector3(0, HIGH + 0.1, 0), Vector3(0, HIGH + 1.5, 0)]),
+			PackedFloat32Array([RADIUS, RADIUS, RADIUS + 0.2, 0.4]), 16, STEEL.lightened(0.18), STEEL.lerp(RUST, 0.5))
+	for i in 7:
+		_ring(kit, Vector3(0, 0.8 + i * 1.6, 0), RADIUS + 0.02, 0.07, 16, RUST)
+	for side: float in [-0.25, 0.25]:
+		kit.cylinder("metal", Vector3(side, 0.3, RADIUS + 0.15), Vector3(side, HIGH, RADIUS + 0.15), 0.035, RUST, 4)
+	if not kit.simple:
+		for i in 26:
+			kit.cylinder("metal", Vector3(-0.25, 0.6 + i * 0.4, RADIUS + 0.15), Vector3(0.25, 0.6 + i * 0.4, RADIUS + 0.15), 0.025, RUST, 4)
+	_solid_post(Vector3.DOWN * 2.0, RADIUS, HIGH + 3.0)
+	for i in 8:
+		var a := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8) * (RADIUS + 0.1)
+		var b := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + 1) / 8) * (RADIUS + 0.1)
+		if i % 4 < 2:
+			for k in 3:
+				kit.ivy(a + Vector3.UP * (3.0 + k * 2.6), b + Vector3.UP * (3.0 + k * 2.6), (a + b).normalized(), 3.4, 1.4)
+
+
+func _fence(kit: Kit) -> void:
+	for x: float in [-1.5, 0.0, 1.5]:
+		kit.box("wood", _at(Vector3(x, 0.35, 0), Vector3(kit.random.randf_range(-0.05, 0.05), 0, kit.random.randf_range(-0.05, 0.05))), Vector3(0.13, 1.7, 0.13), WOOD, 0.02)
+	for y: float in [0.5, 0.95]:
+		kit.box("wood", _at(Vector3(0, y, 0.08), Vector3(0, 0, kit.random.randf_range(-0.03, 0.03))), Vector3(3.1, 0.13, 0.05), WOOD.lightened(0.06), 0.01)
+	_solid(_at(Vector3(0, 0.3, 0.04)), Vector3(3.1, 1.6, 0.16))
+
+
+func _hay_bale(kit: Kit) -> void:
+	_solid_box(kit, "wood", _at(Vector3(0, 0.4, 0)), Vector3(1.3, 0.8, 0.8), STRAW, 0.08)
+	for x: float in [-0.35, 0.35]:
+		kit.box("wood", _at(Vector3(x, 0.4, 0)), Vector3(0.03, 0.83, 0.83), WOOD.darkened(0.3), 0.0)
+
+
+# ---------------------------------------------------------------- things to search
+
+func _crate(kit: Kit) -> void:
+	_solid_box(kit, "wood", _at(Vector3(0, 0.36, 0)), Vector3(0.96, 0.68, 0.66), WOOD, 0.02)
+	for x: float in [-0.43, 0.43]:
+		for z: float in [-0.34, 0.34]:
+			kit.box("wood", _at(Vector3(x, 0.36, z)), Vector3(0.12, 0.72, 0.05), WOOD.lightened(0.14), 0.01)
+	for y: float in [0.08, 0.64]:
+		for z: float in [-0.345, 0.345]:
+			kit.box("wood", _at(Vector3(0, y, z)), Vector3(1.0, 0.12, 0.05), WOOD.lightened(0.10), 0.01)
+	kit.box("wood", _at(Vector3(0.03, 0.74, -0.02), Vector3(0, 0.07, 0)), Vector3(1.0, 0.05, 0.72), WOOD.lightened(0.05), 0.01)
+
+
+## Stands with its back against a wall and faces +z, like everything below.
+func _shelf(kit: Kit) -> void:
+	for x: float in [-0.78, 0.78]:
+		for z: float in [-0.2, 0.2]:
+			kit.box("metal", _at(Vector3(x, 0.95, z)), Vector3(0.05, 1.9, 0.05), STEEL, 0.0)
+	kit.box("metal", _at(Vector3(0, 0.95, -0.21)), Vector3(1.56, 1.8, 0.02), STEEL.darkened(0.25), 0.0)
+	for i in 4:
+		var y := 0.12 + i * 0.55
+		kit.box("metal", _at(Vector3(0, y, 0)), Vector3(1.6, 0.04, 0.46), STEEL.lightened(0.1), 0.0)
+		if kit.simple or i == 3:
+			continue
+		for k in 7:
+			if kit.random.randf() < 0.45:
+				continue
+			var at := Vector3(-0.66 + k * 0.22, y + 0.02, kit.random.randf_range(-0.1, 0.1))
+			var paint: Color = [RED, CREAM, Color("5f7f86"), Color("c08a3e"), STEEL][kit.random.randi() % 5]
+			if kit.random.randf() < 0.5:
+				kit.cylinder("metal", at, at + Vector3.UP * 0.14, 0.05, paint, 8)
+			else:
+				var tall := kit.random.randf_range(0.14, 0.3)
+				kit.box("concrete", _at(at + Vector3.UP * tall / 2.0, Vector3(0, kit.random.randf_range(-0.4, 0.4), 0)), Vector3(0.14, tall, 0.09), paint, 0.01)
+	_solid(_at(Vector3(0, 0.95, 0)), Vector3(1.6, 1.9, 0.46))
+
+
+func _counter(kit: Kit) -> void:
+	_solid_box(kit, "wood", _at(Vector3(0, 0.5, 0)), Vector3(2.4, 1.0, 0.6), RED.darkened(0.2), 0.03)
+	kit.box("wood", _at(Vector3(0, 1.03, 0)), Vector3(2.5, 0.07, 0.7), CREAM.darkened(0.2), 0.02)
+	kit.box("metal", _at(Vector3(0.6, 1.16, -0.05)), Vector3(0.42, 0.2, 0.4), STEEL, 0.03)
+	kit.box("metal", _at(Vector3(0.6, 1.33, -0.16), Vector3(-0.3, 0, 0)), Vector3(0.38, 0.2, 0.08), INSIDE, 0.02)
+
+
+func _cupboard(kit: Kit) -> void:
+	_solid_box(kit, "wood", _at(Vector3(0, 0.44, 0)), Vector3(1.6, 0.88, 0.56), CREAM.darkened(0.18), 0.02)
+	kit.box("wood", _at(Vector3(0, 0.9, 0.01)), Vector3(1.64, 0.06, 0.62), WOOD, 0.01)
+	_doors(kit, [-0.52, 0.0, 0.52], 0.48, 0.44, 0.74, 0.28, CREAM.darkened(0.08))
+
+
+func _wardrobe(kit: Kit) -> void:
+	_solid_box(kit, "wood", _at(Vector3(0, 1.0, 0)), Vector3(1.3, 2.0, 0.58), WOOD.darkened(0.12), 0.03)
+	_doors(kit, [-0.31, 0.31], 0.58, 1.02, 1.8, 0.29, WOOD)
+
+
+func _doors(kit: Kit, places: Array[float], wide: float, middle: float, tall: float, front: float, colour: Color) -> void:
+	for x in places:
+		kit.box("wood", _at(Vector3(x, middle, front + 0.015)), Vector3(wide, tall, 0.03), colour, 0.01)
+		kit.box("metal", _at(Vector3(x + wide * 0.36, middle, front + 0.045)), Vector3(0.03, 0.14, 0.03), STEEL, 0.0)
+
+
+func _workbench(kit: Kit) -> void:
+	kit.box("wood", _at(Vector3(0, 0.88, 0)), Vector3(2.0, 0.09, 0.72), WOOD, 0.02)
+	kit.box("wood", _at(Vector3(0, 0.25, 0)), Vector3(1.8, 0.05, 0.6), WOOD.darkened(0.15), 0.0)
+	for x: float in [-0.88, 0.88]:
+		for z: float in [-0.28, 0.28]:
+			kit.box("wood", _at(Vector3(x, 0.42, z)), Vector3(0.1, 0.84, 0.1), WOOD.darkened(0.1), 0.01)
+	kit.box("metal", _at(Vector3(-0.5, 1.03, -0.05), Vector3(0, 0.2, 0)), Vector3(0.52, 0.2, 0.24), RED, 0.03)
+	kit.box("metal", _at(Vector3(-0.5, 1.17, -0.05), Vector3(0, 0.2, 0)), Vector3(0.3, 0.04, 0.05), STEEL, 0.0)
+	kit.box("metal", _at(Vector3(0.68, 1.0, 0.2)), Vector3(0.16, 0.16, 0.3), STEEL.darkened(0.2), 0.02)
+	kit.box("wood", _at(Vector3(0.1, 1.45, -0.34)), Vector3(1.7, 0.8, 0.04), WOOD.darkened(0.25), 0.0)
+	for i in 5:
+		kit.box("metal", _at(Vector3(-0.5 + i * 0.28, 1.5, -0.3), Vector3(0, 0, 0.1 * (i - 2))), Vector3(0.05, 0.4 - 0.04 * i, 0.03), STEEL.lightened(0.1), 0.0)
+	_solid(_at(Vector3(0, 0.47, 0)), Vector3(2.0, 0.94, 0.72))
+
+
+func _table(kit: Kit) -> void:
+	kit.box("wood", _at(Vector3(0, 0.74, 0)), Vector3(1.6, 0.06, 0.9), WOOD, 0.02)
+	for x: float in [-0.7, 0.7]:
+		for z: float in [-0.36, 0.36]:
+			kit.box("wood", _at(Vector3(x, 0.36, z)), Vector3(0.08, 0.72, 0.08), WOOD.darkened(0.12), 0.01)
+	_solid(_at(Vector3(0, 0.385, 0)), Vector3(1.6, 0.77, 0.9))
+
+
+## The head end is at -z.
+func _bed(kit: Kit) -> void:
+	_solid_box(kit, "wood", _at(Vector3(0, 0.2, 0)), Vector3(1.1, 0.26, 2.1), WOOD.darkened(0.15), 0.02)
+	kit.box("concrete", _at(Vector3(0, 0.43, 0)), Vector3(1.02, 0.22, 2.0), CREAM.darkened(0.15), 0.06)
+	kit.box("concrete", _at(Vector3(0, 0.56, 0.35), Vector3(0, 0.04, 0)), Vector3(1.08, 0.08, 1.2), Color("5f7f86"), 0.03)
+	kit.box("concrete", _at(Vector3(0.03, 0.58, -0.75), Vector3(0, 0.1, 0)), Vector3(0.6, 0.12, 0.36), CREAM, 0.05)
+	kit.box("wood", _at(Vector3(0, 0.5, -1.06)), Vector3(1.14, 1.0, 0.07), WOOD, 0.02)
+	_solid(_at(Vector3(0, 0.45, 0)), Vector3(1.1, 0.24, 2.1))
+
+
 # ---------------------------------------------------------------- landmarks
 
 func _fuel_station(kit: Kit) -> void:
@@ -301,12 +616,23 @@ func _fuel_station(kit: Kit) -> void:
 		kit.cylinder("metal", Vector3(x, UNDER + 1.2, DEEP / 2.0 - 1.8), sign_at * Vector3(x + 3.5, 1.0, -0.2), 0.09, STEEL, 5)
 	# The shop behind it.
 	var shop := Vector3(1.0, 1.9, -13.0)
-	kit.box("concrete", _at(shop), Vector3(15, 3.8, 7.5), CREAM.darkened(0.25), 0.1)
-	_solid(_at(shop), Vector3(15, 3.8, 7.5))
-	kit.box("metal", _at(shop + Vector3(0, 2.05, 0)), Vector3(15.7, 0.55, 8.2), RUST, 0.06)
-	for i in 4:
-		kit.box("metal", _at(shop + Vector3(-5.4 + i * 3.1, 0.1, 3.73)), Vector3(2.6, 1.9, 0.14), INSIDE if i != 1 else GLASS, 0.02)
-	kit.box("metal", _at(shop + Vector3(6.1, -0.6, 3.73)), Vector3(1.3, 2.5, 0.14), INSIDE, 0.02)
+	var plaster := CREAM.darkened(0.25)
+	var low := shop + Vector3.DOWN * 1.9
+	var windows: Array[Rect2] = [Rect2(-6.7, 1.05, 2.6, 1.9), Rect2(-3.6, 1.05, 2.6, 1.9), Rect2(-0.5, 1.05, 2.6, 1.9), Rect2(2.6, 1.05, 2.6, 1.9)]
+	var front := windows.duplicate()
+	front.append(Rect2(5.45, 0.15, 1.3, 2.45))
+	_wall(kit, "concrete", _at(low + Vector3(0, 0, 3.65)), Vector3(15, 3.7, 0.2), plaster, front)
+	_wall(kit, "concrete", _at(low + Vector3(0, 0, -3.65)), Vector3(15, 3.7, 0.2), plaster, [Rect2(-6.7, 0.15, 1.3, 2.3)])
+	for side: float in [-7.4, 7.4]:
+		_wall(kit, "concrete", _at(low + Vector3(side, 0, 0), Vector3(0, PI / 2.0, 0)), Vector3(7.1, 3.7, 0.2), plaster)
+	for hole in windows:
+		_window(kit, _at(low + Vector3(0, 0, 3.65)), hole, 0.24, RUST)
+	# One pane is still there.
+	kit.box("metal", _at(low + Vector3(-2.3, 2.0, 3.65)), Vector3(2.5, 1.8, 0.03), GLASS, 0.0)
+	_solid_box(kit, "metal", _at(shop + Vector3(0, 2.05, 0)), Vector3(15.7, 0.55, 8.2), RUST, 0.06)
+	_solid_box(kit, "concrete", _at(low + Vector3(0, -0.35, 0)), Vector3(14.98, 1.0, 7.48), CONCRETE, 0.0)
+	_steps(kit, _at(low + Vector3(6.1, 0.15, 3.74)), 1.6, 0.5, 1.4)
+	_steps(kit, _at(low + Vector3(-6.05, 0.15, -3.74), Vector3(0, PI, 0)), 1.6, 0.5, 1.4)
 	# Ivy over all of it.
 	for pass_ in 2:
 		kit.ivy(Vector3(-WIDE / 2.0, UNDER + 1.3, DEEP / 2.0 + 0.2), Vector3(WIDE / 2.0, UNDER + 1.3, DEEP / 2.0 + 0.2), Vector3.BACK, 3.4, 1.3)
@@ -544,6 +870,64 @@ func _van(kit: Kit) -> void:
 	kit.box("metal", _at(Vector3(0, 0.5, -2.5)), Vector3(1.8, 0.2, 0.14), STEEL, 0.03)
 	_solid(_at(Vector3(0, 0.75, 0)), Vector3(1.95, 1.0, 5.0))
 	_solid(_at(Vector3(0, 1.65, 0.6)), Vector3(1.7, 0.85, 3.7))
+
+
+## A lorry that faces -z. Its back door lies on the ground as a ramp, so you can walk in.
+func _truck(kit: Kit) -> void:
+	var paint: Color = Color("5f7f86").lerp(RUST, 0.25)
+	var box := CREAM.darkened(0.2)
+	const FLOOR_AT := 0.9
+	# Cab.
+	kit.box("metal", _at(Vector3(0, 1.05, -3.3)), Vector3(2.3, 1.1, 2.0), paint, 0.1)
+	_cabin(kit, paint, [[-4.28, 1.62, 1.1], [-3.95, 2.6, 1.0], [-2.5, 2.65, 1.0], [-2.32, 1.62, 1.1]], 1.6)
+	kit.box("metal", _at(Vector3(0, 0.62, -4.32)), Vector3(2.35, 0.32, 0.16), STEEL, 0.04)
+	kit.box("metal", _at(Vector3(0, 1.1, -4.31)), Vector3(1.3, 0.42, 0.06), INSIDE, 0.02)
+	for x: float in [-0.92, 0.92]:
+		kit.box("metal", _at(Vector3(x, 1.05, -4.3)), Vector3(0.3, 0.26, 0.1), CREAM.darkened(0.3), 0.03)
+	_solid(_at(Vector3(0, 1.0, -3.3)), Vector3(2.3, 1.4, 2.1))
+	_solid(_at(Vector3(0, 2.1, -3.2)), Vector3(2.1, 1.1, 1.8))
+	# The back is open and hollow.
+	kit.box("metal", _at(Vector3(0, 0.66, 0.2)), Vector3(1.0, 0.24, 8.4), STEEL.darkened(0.35), 0.0)
+	_solid_box(kit, "metal", _at(Vector3(0, FLOOR_AT - 0.08, 1.4)), Vector3(2.5, 0.16, 6.2), STEEL.darkened(0.15), 0.02)
+	for side: float in [-1.0, 1.0]:
+		_solid_box(kit, "metal", _at(Vector3(side * 1.21, FLOOR_AT + 1.15, 1.4)), Vector3(0.08, 2.3, 6.2), box, 0.0)
+		if not kit.simple:
+			for i in 7:
+				kit.box("metal", _at(Vector3(side * 1.26, FLOOR_AT + 1.15, -1.6 + i)), Vector3(0.05, 2.3, 0.08), box.darkened(0.12), 0.0)
+	_solid_box(kit, "metal", _at(Vector3(0, FLOOR_AT + 1.15, -1.66)), Vector3(2.5, 2.3, 0.08), box, 0.0)
+	_solid_box(kit, "metal", _at(Vector3(0, FLOOR_AT + 2.33, 1.4)), Vector3(2.56, 0.08, 6.26), box.darkened(0.1), 0.02)
+	var ramp := atan2(1.1, 2.9)
+	kit.box("metal", _at(Vector3(0, FLOOR_AT - 0.55, 4.5 + 1.45) - Vector3(0, cos(ramp), sin(ramp)) * 0.04, Vector3(ramp, 0, 0)),
+			Vector3(2.3, 0.08, Vector2(1.1, 2.9).length()), box.darkened(0.2), 0.02)
+	_slope(_at(Vector3(0, FLOOR_AT, 4.5)), 2.3, 1.1, 2.9)
+	_wheels(kit, [-3.3, 2.2, 3.3], 1.05, 0.5)
+	kit.ivy(Vector3(-1.25, FLOOR_AT + 2.3, -1.0), Vector3(-1.25, FLOOR_AT + 2.3, 4.2), Vector3.LEFT, 1.8, 1.4)
+	kit.ivy(Vector3(1.25, FLOOR_AT + 2.3, 4.2), Vector3(1.25, FLOOR_AT + 2.3, 1.0), Vector3.RIGHT, 1.4, 1.2)
+
+
+## Faces -z.
+func _tractor(kit: Kit) -> void:
+	var paint := RED.lerp(RUST, 0.3)
+	kit.box("metal", _at(Vector3(0, 1.05, -1.0)), Vector3(0.8, 0.75, 1.9), paint, 0.08)
+	kit.box("metal", _at(Vector3(0, 1.0, -1.97)), Vector3(0.66, 0.6, 0.06), INSIDE, 0.02)
+	kit.box("metal", _at(Vector3(0, 0.75, 0.6)), Vector3(0.7, 0.6, 1.5), STEEL.darkened(0.3), 0.05)
+	kit.cylinder("metal", Vector3(0.28, 1.4, -1.2), Vector3(0.28, 2.3, -1.2), 0.05, RUST, 6)
+	kit.box("metal", _at(Vector3(0, 1.2, 0.75)), Vector3(0.5, 0.12, 0.5), INSIDE, 0.03)
+	kit.box("metal", _at(Vector3(0, 1.45, 0.98), Vector3(-0.15, 0, 0)), Vector3(0.5, 0.45, 0.09), INSIDE, 0.03)
+	kit.cylinder("metal", Vector3(0, 1.3, -0.05), Vector3(0, 1.6, 0.2), 0.03, STEEL, 5)
+	_ring(kit, Vector3(0, 1.62, 0.22), 0.2, 0.025, 10, INSIDE, Vector3(0, 0.77, 0.64).normalized())
+	for side: float in [-1.0, 1.0]:
+		kit.box("metal", _at(Vector3(side * 0.72, 1.62, 0.75)), Vector3(0.42, 0.06, 1.3), paint, 0.02)
+		for z: float in [0.12, 1.3]:
+			kit.box("metal", _at(Vector3(side * 0.62, 1.98, z)), Vector3(0.07, 0.8, 0.07), paint.darkened(0.2), 0.0)
+		for wheel: Array in [[-1.55, 0.72, 0.48, 0.24], [0.75, 0.78, 0.85, 0.38]]:
+			var at := Vector3(side * wheel[1], wheel[2] * 0.95, wheel[0])
+			kit.cylinder("metal", at - Vector3(side * wheel[3] / 2.0, 0, 0), at + Vector3(side * wheel[3] / 2.0, 0, 0), wheel[2], TYRE, 14)
+			kit.cylinder("metal", at, at + Vector3(side * (wheel[3] / 2.0 + 0.03), 0, 0), wheel[2] * 0.55, CREAM.darkened(0.25), 10)
+	kit.box("metal", _at(Vector3(0, 2.41, 0.7)), Vector3(1.5, 0.08, 1.6), paint, 0.02)
+	_solid(_at(Vector3(0, 0.8, -1.0)), Vector3(1.6, 1.4, 1.9))
+	_solid(_at(Vector3(0, 0.85, 0.75)), Vector3(1.95, 1.6, 1.7))
+	kit.ivy(Vector3(-0.75, 2.45, 1.4), Vector3(0.75, 2.45, 1.4), Vector3.BACK, 1.3, 1.6)
 
 
 func _car_ring(z: float, low: float, high: float, half: float) -> PackedVector3Array:

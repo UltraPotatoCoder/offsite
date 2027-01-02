@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/silo_0.res" id="1_u3vun"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/silo_1.res" id="2_keofi"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_81mak"]
+height = 14.0
+radius = 2.5
+
+[node name="Silo" type="StaticBody3D" unique_id=1952417015]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=30142335]
+visibility_range_end = 160.0
+mesh = ExtResource("1_u3vun")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=744362295]
+visibility_range_begin = 160.0
+visibility_range_end = 4000.0
+mesh = ExtResource("2_keofi")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=901652958]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
+shape = SubResource("CylinderShape3D_81mak")

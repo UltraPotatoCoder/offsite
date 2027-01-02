@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/counter_0.res" id="1_5uwtd"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/counter_1.res" id="2_d1fti"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lvwdc"]
+size = Vector3(2.4, 1, 0.6)
+
+[node name="Counter" type="StaticBody3D" unique_id=1353459987]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=212459271]
+visibility_range_end = 30.0
+mesh = ExtResource("1_5uwtd")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1846299834]
+visibility_range_begin = 30.0
+visibility_range_end = 80.0
+mesh = ExtResource("2_d1fti")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=1242329159]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("BoxShape3D_lvwdc")

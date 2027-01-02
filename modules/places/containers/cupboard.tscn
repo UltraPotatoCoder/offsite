@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://modules/art/structures/cupboard.tscn" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_container.gd" id="2"]
+[ext_resource type="Resource" path="res://modules/places/loot/kitchen.tres" id="3"]
+[ext_resource type="Script" path="res://modules/core/interactable.gd" id="4"]
+
+[sub_resource type="BoxShape3D" id="reach"]
+size = Vector3(1.7, 1.6, 1.4)
+
+[node name="Cupboard" instance=ExtResource("1")]
+script = ExtResource("2")
+bag = &"cupboard"
+loot = ExtResource("3")
+
+[node name="Handle" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0.4)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4")
+text = "Search"
+prompt_position = Vector3(0, 0.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Handle"]
+shape = SubResource("reach")

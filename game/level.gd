@@ -15,6 +15,9 @@ const HOLD_SECONDS := 0.5
 const JUMPS: Dictionary[String, Vector3] = {
 	"Start hill": Vector3(-96, 486, 95),
 	"Fuel station": Vector3(88, 622, 28),
+	"House": Vector3(158, 642, 180),
+	"Farm": Vector3(362, 476, 315),
+	"Roadside wreck": Vector3(-546, 708, 110),
 	"Valley": Vector3(1840, 1327, 227),
 	"Pine forest": Vector3(-4757, -2475, 258),
 	"Desert": Vector3(5034, 2943, 266),
@@ -32,6 +35,8 @@ var _held_for := 0.0
 var _held_at := Vector3.ZERO
 
 @onready var _world: World = $World
+@onready var _climate: Climate = $Climate
+@onready var _places: Node3D = $Places
 @onready var _bike: Motorcycle = $Motorcycle
 @onready var _inventories: Inventories = $Inventories
 @onready var _players: Node3D = $Players
@@ -48,6 +53,13 @@ func _ready() -> void:
 	_bike.attach(bags)
 	_inventories.player_of = _player_of
 	_inventories.add_bike(_bike.name, bags)
+	_inventories.days_passed = func() -> float: return _climate.days
+	for container: LootContainer in get_tree().get_nodes_in_group(LootContainer.GROUP):
+		_inventories.add_storage(str(_places.get_path_to(container)), container.handle, container.bag, container.loot.roll)
+	var floors: Array[Dictionary] = []
+	for ground: BareGround in get_tree().get_nodes_in_group(BareGround.GROUP):
+		floors.append({ "place": ground.global_transform, "size": ground.size })
+	_world.keep_grass_out(floors)
 	Motorcycle.water_height = _world.water_height
 	CapsulePlayer.water_height = _world.water_height
 	Motorcycle.ground_kind = _world.ground_kind

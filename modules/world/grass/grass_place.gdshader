@@ -16,6 +16,10 @@ uniform float gap = 0.5; // metres between clumps of the first layer
 uniform int layer = 0;
 uniform int last_layer = 0;
 uniform float reach = 60.0; // how far this layer goes, in metres
+// Floors where nothing grows: the middle and the way along, and half the size.
+uniform vec4 floors[16];
+uniform vec2 floor_sizes[16];
+uniform int floor_count = 0;
 
 uniform float _vertex_density = 1.0;
 uniform float _vertex_spacing = 1.0;
@@ -69,6 +73,12 @@ void start() {
 	vec2 base = floor(uv), f = fract(uv);
 	ivec3 near = index_of(round(uv));
 	bool gone = taken || near.z < 0;
+	for (int i = 0; i < floor_count; i++) {
+		vec2 away = spot - floors[i].xy;
+		vec2 along = floors[i].zw;
+		vec2 inside = abs(vec2(dot(away, along), dot(away, vec2(-along.y, along.x))));
+		gone = gone || (inside.x < floor_sizes[i].x && inside.y < floor_sizes[i].y);
+	}
 	float tall = 0.0;
 	if (!gone) {
 		float a = height_at(base), b = height_at(base + vec2(1.0, 0.0));

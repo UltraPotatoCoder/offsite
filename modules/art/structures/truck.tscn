@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/truck_0.res" id="1_6hf7i"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/truck_1.res" id="2_4mh0n"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4m77b"]
+size = Vector3(2.3, 1.4, 2.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wexdg"]
+size = Vector3(2.1, 1.1, 1.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gdalc"]
+size = Vector3(2.5, 0.16, 6.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_nhgfd"]
+size = Vector3(0.08, 2.3, 6.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_7ny0w"]
+size = Vector3(0.08, 2.3, 6.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_qfqh0"]
+size = Vector3(2.5, 2.3, 0.08)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_xmh13"]
+size = Vector3(2.56, 0.08, 6.26)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_olrm0"]
+size = Vector3(2.3, 0.3, 3.1016126)
+
+[node name="Truck" type="StaticBody3D" unique_id=1686014317]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=259108053]
+visibility_range_end = 90.0
+mesh = ExtResource("1_6hf7i")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=189053295]
+visibility_range_begin = 90.0
+visibility_range_end = 700.0
+mesh = ExtResource("2_4mh0n")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=781384264]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -3.3)
+shape = SubResource("BoxShape3D_4m77b")
+
+[node name="Solid2" type="CollisionShape3D" parent="." unique_id=395401556]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, -3.2)
+shape = SubResource("BoxShape3D_wexdg")
+
+[node name="Solid3" type="CollisionShape3D" parent="." unique_id=2132433771]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 1.4)
+shape = SubResource("BoxShape3D_gdalc")
+
+[node name="Solid4" type="CollisionShape3D" parent="." unique_id=1508702334]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.21, 2.05, 1.4)
+shape = SubResource("BoxShape3D_nhgfd")
+
+[node name="Solid5" type="CollisionShape3D" parent="." unique_id=151418932]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.21, 2.05, 1.4)
+shape = SubResource("BoxShape3D_7ny0w")
+
+[node name="Solid6" type="CollisionShape3D" parent="." unique_id=551910283]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, -1.66)
+shape = SubResource("BoxShape3D_qfqh0")
+
+[node name="Solid7" type="CollisionShape3D" parent="." unique_id=515664205]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.23, 1.4)
+shape = SubResource("BoxShape3D_xmh13")
+
+[node name="Solid8" type="CollisionShape3D" parent="." unique_id=369813453]
+transform = Transform3D(1, 0, 0, 0, 0.9349975, -0.35465422, 0, 0.35465422, 0.9349975, 0, 0.20975035, 5.896802)
+shape = SubResource("BoxShape3D_olrm0")

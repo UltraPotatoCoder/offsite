@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/table_0.res" id="1_c7aal"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/table_1.res" id="2_4tqh1"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3tkdv"]
+size = Vector3(1.6, 0.77, 0.9)
+
+[node name="Table" type="StaticBody3D" unique_id=1157237565]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1409785334]
+visibility_range_end = 30.0
+mesh = ExtResource("1_c7aal")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=132086899]
+visibility_range_begin = 30.0
+visibility_range_end = 80.0
+mesh = ExtResource("2_4tqh1")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=1986011639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.385, 0)
+shape = SubResource("BoxShape3D_3tkdv")

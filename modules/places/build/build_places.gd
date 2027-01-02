@@ -1,12 +1,15 @@
 extends SceneTree
-## Puts the ruins on the map and saves them as scenes that can be edited by hand:
+## Puts the ruins and the places to search on the map and saves them as scenes that can be edited by hand:
 ## home_valley.tscn and city.tscn. Running this again overwrites both, so once they have
 ## been changed by hand, change them by hand only.
 ##
 ##   godot --path . --script res://modules/places/build/build_places.gd
 
 const Layout := preload("res://modules/world/build/layout.gd")
-const STRUCTURES := "res://modules/art/structures/%s.tscn"
+## Where a structure can be, and the first one that has it counts. Buildings with everything
+## in them come first, then things to search, and then plain models.
+const FOLDERS: Array[String] = ["res://modules/places/", "res://modules/places/containers/", "res://modules/art/structures/"]
+const LOOT := "res://modules/places/loot/%s.tres"
 const OUTPUT := "res://modules/places/"
 const SPAN := 32.0 # length of one piece of overpass
 
@@ -63,7 +66,9 @@ func _add(what: String, at: Vector2, turn := 0.0, lift := 0.0, tilt := false, si
 
 
 func _add_at(what: String, at: Vector3, turn := 0.0, tilt := false, size := 1.0) -> Node3D:
-	var thing: Node3D = load(STRUCTURES % what).instantiate()
+	var folder: String = FOLDERS.filter(func(one: String) -> bool: return ResourceLoader.exists(one + what + ".tscn"))[0]
+	# Only what differs from its own scene is saved this way.
+	var thing: Node3D = load(folder + what + ".tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	_counts[what] = _counts.get(what, 0) + 1
 	thing.name = "%s%d" % [what.to_pascal_case(), _counts[what]]
 	var basis := Basis(Vector3.UP, deg_to_rad(turn))
@@ -76,6 +81,33 @@ func _add_at(what: String, at: Vector3, turn := 0.0, tilt := false, size := 1.0)
 	_place.add_child(thing)
 	thing.owner = _place
 	return thing
+
+
+## A building with a floor. It stands on the highest ground below it, and its foundation fills
+## the rest. "size" is its width and depth.
+func _add_building(what: String, at: Vector2, turn: float, size: Vector2) -> Node3D:
+	var high := -INF
+	for x in range(-4, 5):
+		for z in range(-4, 5):
+			high = maxf(high, _ground(at + (Vector2(x, z) / 8.0 * size).rotated(-deg_to_rad(turn))))
+	return _add_at(what, Vector3(at.x, high, at.y), turn)
+
+
+## Something to search, with another list of loot than it usually has.
+func _add_loot(what: String, loot: String, at: Vector2, turn := 0.0, lift := 0.0) -> void:
+	(_add(what, at, turn, lift, lift == 0.0) as Node as LootContainer).loot = load(LOOT % loot)
+
+
+## Pieces of fence from one point to another, each following the ground.
+func _fence(from: Vector2, to: Vector2, missing: Array[int] = []) -> void:
+	const LONG := 3.0
+	var way := from.direction_to(to)
+	for i in int(from.distance_to(to) / LONG):
+		if i in missing:
+			continue
+		var at := from + way * (i + 0.5) * LONG
+		var piece := _add("fence", at, -rad_to_deg(way.angle()))
+		piece.rotate_object_local(Vector3.BACK, atan2(_ground(at + way * LONG / 2.0) - _ground(at - way * LONG / 2.0), LONG))
 
 
 func _ground(at: Vector2) -> float:
@@ -115,8 +147,45 @@ func _home_valley() -> void:
 	]:
 		_add("flat_rocks", Vector2(spot[0], spot[1]), _random.randf() * 360.0, 0.05, true, spot[2])
 	_add("rock_wall", Vector2(-352, 420), 100.0, -1.5, false, 0.9)
+	_first_places()
 	_overpass()
 	_add("ferris_wheel", Vector2(-545, 522), 92.0, 0.6)
+
+
+## What you can search near the start, next to the fuel station.
+func _first_places() -> void:
+	# Left behind below the water tower.
+	_add_loot("workbench", "water_tower", Vector2(121.5, 577.5), 20.0)
+	_add_loot("crate", "water_tower", Vector2(114.0, 578.4), 35.0)
+	_add_loot("crate", "water_tower", Vector2(113.2, 576.9), -12.0)
+	# A house across the highway, with its front to the road.
+	_add_building("house", Vector2(160, 660), 180.0, Vector2(12.3, 8.3))
+	_add("car", Vector2(147, 651), 170.0, 0.0, true)
+	_add_loot("crate", "workshop", Vector2(168.0, 657.5), 80.0)
+	_fence(Vector2(139, 644), Vector2(154, 644), [2])
+	_fence(Vector2(163, 644), Vector2(181, 645), [4])
+	# A farm beside the dirt track, with its big door to the track.
+	var barn := Vector2(378, 458)
+	_add_building("barn", barn, -45.0, Vector2(10.3, 15.3))
+	_add("silo", Vector2(390, 462))
+	_add("tractor", Vector2(361, 462), 200.0, 0.0, true)
+	_add_loot("crate", "farm", Vector2(383.6, 469.6), 20.0)
+	for bale: Vector3 in [Vector3(367, 454, 10), Vector3(366.2, 455.6, 75), Vector3(388, 470, 40)]:
+		_add("hay_bale", Vector2(bale.x, bale.y), bale.z, 0.0, true)
+	_fence(Vector2(347, 468), Vector2(357, 479))
+	_fence(Vector2(364, 486), Vector2(384, 499), [4])
+	_fence(Vector2(347, 468), Vector2(352, 444), [3])
+	# A lorry that left the highway on its way to the city, and who came after it. One lane is free.
+	var lorry := Vector2(-569.1, 716.6)
+	var body := _add("truck", lorry, 80.0, 0.0, true)
+	for crate: Vector3 in [Vector3(-0.6, -0.9, 4), Vector3(0.55, -0.7, -8), Vector3(-0.5, 1.6, 30)]:
+		var inside := _add_at("crate", body.transform * Vector3(crate.x, 0.9, crate.y), 80.0 + crate.z)
+		inside.basis = body.basis * Basis(Vector3.UP, deg_to_rad(crate.z))
+	_add("crate", Vector2(-558.6, 711.4), 25.0, 0.0, true)
+	_add("crate", Vector2(-559.2, 714.2), 70.0, 0.0, true)
+	_add("car", Vector2(-553.0, 710.0), 104.0, 0.0, true)
+	_add("van", Vector2(-584.5, 741.0), 150.0, 0.0, true)
+	_add("barrel", Vector2(-562.5, 711.9), 0.0)
 
 
 ## An old motorway on stilts that broke over the river, with buses still on it.

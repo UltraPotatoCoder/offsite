@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="LootList" format=3]
+
+[ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
+
+[sub_resource type="Resource" id="potato"]
+script = ExtResource("2")
+item = &"potato"
+chance = 5.0
+most = 5
+
+[sub_resource type="Resource" id="rope"]
+script = ExtResource("2")
+item = &"rope"
+chance = 4.0
+most = 1
+
+[sub_resource type="Resource" id="wood"]
+script = ExtResource("2")
+item = &"wood"
+chance = 5.0
+most = 4
+
+[sub_resource type="Resource" id="nails"]
+script = ExtResource("2")
+item = &"nails"
+chance = 4.0
+most = 15
+
+[sub_resource type="Resource" id="cloth"]
+script = ExtResource("2")
+item = &"cloth"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="water_bottle"]
+script = ExtResource("2")
+item = &"water_bottle"
+chance = 2.0
+most = 1
+
+[sub_resource type="Resource" id="canned_food"]
+script = ExtResource("2")
+item = &"canned_food"
+chance = 2.0
+most = 2
+
+[resource]
+script = ExtResource("1")
+fewest = 1
+most = 4
+finds = Array[ExtResource("2")]([SubResource("potato"), SubResource("rope"), SubResource("wood"), SubResource("nails"), SubResource("cloth"), SubResource("water_bottle"), SubResource("canned_food")])

@@ -1,6 +1,6 @@
 class_name InventoryScreen
 extends CanvasLayer
-## Shows your backpack, and next to it the bags of a bike when you opened those. It only
+## Shows your backpack, and next to it the bags of a bike or what you search. It only
 ## shows what Inventories knows and asks it for changes.
 
 const COLUMNS := 4
@@ -27,6 +27,7 @@ func setup(inventories: Inventories) -> void:
 func _ready() -> void:
 	_window.hide()
 	_message.hide()
+	%TakeAll.pressed.connect(func() -> void: _inventories.take_all(_other))
 	# Letting go outside the bags drops it on the ground.
 	$Window/Background.set_drag_forwarding(Callable(),
 			func(_at: Vector2, what: Variant) -> bool: return what is Dictionary and what.has("holder"),
@@ -90,6 +91,7 @@ func _build() -> void:
 	_add_bags(_mine, _inventories.my_holder())
 	_add_bags(_theirs, _other)
 	%TheirPanel.visible = not _other.is_empty()
+	%TakeAll.visible = _inventories.is_take_only(_other)
 	_refresh()
 
 

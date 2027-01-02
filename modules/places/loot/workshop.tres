@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="LootList" format=3]
+
+[ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
+
+[sub_resource type="Resource" id="scrap_metal"]
+script = ExtResource("2")
+item = &"scrap_metal"
+chance = 5.0
+most = 5
+
+[sub_resource type="Resource" id="nails"]
+script = ExtResource("2")
+item = &"nails"
+chance = 4.0
+most = 20
+
+[sub_resource type="Resource" id="wrench"]
+script = ExtResource("2")
+item = &"wrench"
+chance = 1.5
+most = 1
+
+[sub_resource type="Resource" id="duct_tape"]
+script = ExtResource("2")
+item = &"duct_tape"
+chance = 3.0
+most = 1
+
+[sub_resource type="Resource" id="engine_oil"]
+script = ExtResource("2")
+item = &"engine_oil"
+chance = 3.0
+most = 1
+
+[sub_resource type="Resource" id="rubber"]
+script = ExtResource("2")
+item = &"rubber"
+chance = 3.0
+most = 2
+
+[sub_resource type="Resource" id="tyre_patch"]
+script = ExtResource("2")
+item = &"tyre_patch"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="rope"]
+script = ExtResource("2")
+item = &"rope"
+chance = 2.0
+most = 1
+
+[sub_resource type="Resource" id="knife"]
+script = ExtResource("2")
+item = &"knife"
+chance = 1.0
+most = 1
+
+[sub_resource type="Resource" id="fuel_can"]
+script = ExtResource("2")
+item = &"fuel_can"
+chance = 0.7
+most = 1
+
+[resource]
+script = ExtResource("1")
+fewest = 2
+most = 4
+finds = Array[ExtResource("2")]([SubResource("scrap_metal"), SubResource("nails"), SubResource("wrench"), SubResource("duct_tape"), SubResource("engine_oil"), SubResource("rubber"), SubResource("tyre_patch"), SubResource("rope"), SubResource("knife"), SubResource("fuel_can")])

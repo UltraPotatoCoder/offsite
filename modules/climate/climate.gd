@@ -40,6 +40,9 @@ const LOOKS: Array[Dictionary] = [
 
 ## The time of day, 0 to 24.
 var hour := START_HOUR
+## How many days have passed since the level started, with a fraction. Moving the time in the
+## test menu does not change it. Only the host's is right, because the others start later.
+var days := 0.0
 
 var _since_sent := 0.0
 var _shown_hour := -100.0
@@ -59,6 +62,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	days += delta / (DAY_MINUTES * 60.0)
 	hour = fposmod(hour + delta * 24.0 / (DAY_MINUTES * 60.0), 24.0)
 	# The sky is only redrawn when the sun has moved enough to see.
 	if absf(hour - _shown_hour) > 0.004:

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://modules/core/items/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"soda_can"
+display_name = "Soda can"
+description = "Flat, warm and full of sugar."
+category = 2
+max_stack = 5
+weight = 0.35

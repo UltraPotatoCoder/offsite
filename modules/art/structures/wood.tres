@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://modules/art/painted.gdshader" id="1_7k8cn"]
+[ext_resource type="Texture2D" path="res://modules/art/brush.png" id="2_cvl11"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_7k8cn")
+shader_parameter/brush = ExtResource("2_cvl11")
+shader_parameter/brush_size = 3.0
+shader_parameter/tone_strength = 0.5
+shader_parameter/drip_strength = 0.45
+shader_parameter/drip_colour = Color(0.2901961, 0.22745098, 0.16862746, 1)
+shader_parameter/crack_strength = 0.5
+shader_parameter/moss = 0.22
+shader_parameter/moss_dark = null
+shader_parameter/moss_light = null
+shader_parameter/snow = null
+shader_parameter/roughness_value = null
+shader_parameter/metal = null
+shader_parameter/show_from = null
+shader_parameter/show_until = null
+shader_parameter/grow_in = null

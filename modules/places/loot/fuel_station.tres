@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="LootList" format=3]
+
+[ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
+
+[sub_resource type="Resource" id="crackers"]
+script = ExtResource("2")
+item = &"crackers"
+chance = 5.0
+most = 2
+
+[sub_resource type="Resource" id="chocolate_bar"]
+script = ExtResource("2")
+item = &"chocolate_bar"
+chance = 5.0
+most = 3
+
+[sub_resource type="Resource" id="soda_can"]
+script = ExtResource("2")
+item = &"soda_can"
+chance = 5.0
+most = 3
+
+[sub_resource type="Resource" id="water_bottle"]
+script = ExtResource("2")
+item = &"water_bottle"
+chance = 3.0
+most = 1
+
+[sub_resource type="Resource" id="canned_food"]
+script = ExtResource("2")
+item = &"canned_food"
+chance = 2.0
+most = 1
+
+[sub_resource type="Resource" id="engine_oil"]
+script = ExtResource("2")
+item = &"engine_oil"
+chance = 3.0
+most = 1
+
+[sub_resource type="Resource" id="tyre_patch"]
+script = ExtResource("2")
+item = &"tyre_patch"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="duct_tape"]
+script = ExtResource("2")
+item = &"duct_tape"
+chance = 2.0
+most = 1
+
+[sub_resource type="Resource" id="matches"]
+script = ExtResource("2")
+item = &"matches"
+chance = 2.0
+most = 2
+
+[sub_resource type="Resource" id="painkillers"]
+script = ExtResource("2")
+item = &"painkillers"
+chance = 1.0
+most = 1
+
+[resource]
+script = ExtResource("1")
+fewest = 2
+most = 5
+finds = Array[ExtResource("2")]([SubResource("crackers"), SubResource("chocolate_bar"), SubResource("soda_can"), SubResource("water_bottle"), SubResource("canned_food"), SubResource("engine_oil"), SubResource("tyre_patch"), SubResource("duct_tape"), SubResource("matches"), SubResource("painkillers")])

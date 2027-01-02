@@ -9,9 +9,9 @@
 [ext_resource type="PackedScene" path="res://modules/art/structures/tower.tscn" id="7_3i3o0"]
 [ext_resource type="PackedScene" path="res://modules/art/structures/traffic_light.tscn" id="8_411o1"]
 [ext_resource type="PackedScene" path="res://modules/art/structures/lamp_post.tscn" id="9_ac0xr"]
-[ext_resource type="PackedScene" path="res://modules/art/structures/car.tscn" id="10_2tym6"]
-[ext_resource type="PackedScene" path="res://modules/art/structures/van.tscn" id="11_ela2g"]
-[ext_resource type="PackedScene" path="res://modules/art/structures/bus.tscn" id="12_7xvqy"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/car.tscn" id="10_2tym6"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/van.tscn" id="11_ela2g"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/bus.tscn" id="12_7xvqy"]
 [ext_resource type="PackedScene" path="res://modules/art/structures/banner.tscn" id="13_43uxd"]
 
 [node name="City" type="Node3D" unique_id=1629988763]

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootList" format=3]
+
+[ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
+
+[sub_resource type="Resource" id="fuel_can"]
+script = ExtResource("2")
+item = &"fuel_can"
+chance = 1.0
+most = 1
+
+[resource]
+script = ExtResource("1")
+fewest = 0
+most = 2
+finds = Array[ExtResource("2")]([SubResource("fuel_can")])
