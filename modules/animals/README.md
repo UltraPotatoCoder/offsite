@@ -8,6 +8,8 @@ The animal part of Step 10: deer and rabbits that roam and run away, and wolves 
 
 Test scene: `test/animal_test.tscn` (F6). 1, 2 and 3 bring deer, rabbits and wolves, and a left click hurts the animal you look at.
 
+To play the real game with the animals in it, press F6 in `test/animal_map.tscn`. F1 then has a button for each animal, at the bottom under **Animals**. F5 does not have them until they are connected, as described at the end.
+
 `test/animal_check.tscn` checks them without a window, in a few seconds:
 
 ```
@@ -43,29 +45,6 @@ Everything in `parts` knows nothing about animals, so gangs, traders and guards 
 
 ## Connecting it to the game
 
-Not done yet, because Step 5 is changing `game/`. Add `wildlife.tscn` to `level.tscn` as `Wildlife`, and this to `level.gd`:
-
-```gdscript
-# In _ready:
-$Wildlife.around.ground_height = _world.ground_height
-$Wildlife.around.water_height = _world.water_height
-$Wildlife.around.ground_kind = _world.ground_kind
-$Wildlife.players = _noticeable_players
-
-
-## Every player, and from how many metres animals hear them.
-func _noticeable_players() -> Array[SenseTarget]:
-	var found: Array[SenseTarget] = []
-	for player: CapsulePlayer in _players.get_children():
-		var noise := 4.0 if player.stance == CapsulePlayer.Stance.CROUCH else 15.0
-		found.append(SenseTarget.new(&"player", player.peer_id, player.global_position, noise))
-	# A rider is where the bike is.
-	for bike: Motorcycle in get_tree().get_nodes_in_group(Motorcycle.GROUP):
-		for target in found:
-			if target.id == bike.rider_id:
-				target.place = bike.global_position
-				target.noise = 70.0
-	return found
-```
+Not done yet, because Step 5 is changing `game/`. `test/animal_map.gd` does it from outside. Add `wildlife.tscn` to `level.tscn` as `Wildlife`, move the lines of `_add_animals` into `_ready` of `level.gd`, and move `_noticeable_players` along with them. Then delete `test/animal_map.gd` and `test/animal_map.tscn`.
 
 `Wildlife.player_bitten(peer_id, damage, from)` is sent on the host when a wolf bites. The player module needs a way to get hurt by it. Until then wolves bite without doing damage.
