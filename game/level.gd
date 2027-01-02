@@ -43,6 +43,7 @@ func _ready() -> void:
 	spot.origin.y = _world.ground_height(spot.origin)
 	_bike.place_at(spot)
 	Motorcycle.water_height = _world.water_height
+	CapsulePlayer.water_height = _world.water_height
 	Motorcycle.ground_kind = _world.ground_kind
 	Events.session_started.connect(_on_session_started)
 	Events.player_joined.connect(_on_player_joined)

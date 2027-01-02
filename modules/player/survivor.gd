@@ -85,16 +85,8 @@ func hips_transform() -> Transform3D:
 ## sees it: -Z is straight ahead.
 func walk(moving: Vector3, on_floor: bool, delta: float) -> void:
 	var speed := Vector2(moving.x, moving.z).length()
-	var backwards := moving.z > 0.3 * speed and speed > 0.4
-	if speed > 0.4:
-		var ahead := -moving if backwards else moving
-		_facing = lerp_angle(_facing, atan2(-ahead.x, -ahead.z), 1.0 - exp(-10.0 * delta))
-	else:
-		_facing = lerp_angle(_facing, 0.0, 1.0 - exp(-6.0 * delta))
-	$Model.rotation.y = _facing
-
 	var effort := clampf(speed / 6.0, 0.0, 1.0)
-	_step = fmod(_step + (2.0 + speed * 1.45) * delta * (-1.0 if backwards else 1.0), TAU)
+	_step_along(moving, 2.0 + speed * 1.45, delta)
 	var pose: Dictionary[String, Vector3] = {}
 	var hips := Vector3.ZERO
 	if on_floor:
@@ -109,7 +101,8 @@ func walk(moving: Vector3, on_floor: bool, delta: float) -> void:
 			pose["UpperArm" + side[0]] = Vector3(-sin(phase) * swing * 0.8, 0.0, out * 0.10)
 			pose["LowerArm" + side[0]] = Vector3(0.15 + effort * 1.1, 0.0, 0.0)
 		hips.y = -0.02 - swing * 0.09 * absf(sin(_step))
-		pose["Chest"] = Vector3(-0.03 - effort * 0.13, sin(_step) * swing * 0.25, 0.0)
+		var breath := 0.02 * sin(_step) * (1.0 - minf(speed / 1.5, 1.0))
+		pose["Chest"] = Vector3(-0.03 - effort * 0.13 + breath, sin(_step) * swing * 0.25, 0.0)
 		pose["Head"] = Vector3(effort * 0.10, -sin(_step) * swing * 0.2, 0.0)
 	else:
 		pose = {
@@ -120,6 +113,80 @@ func walk(moving: Vector3, on_floor: bool, delta: float) -> void:
 			"Chest": Vector3(-0.12, 0.0, 0.0),
 		}
 	_pose(pose, hips, 1.0 - exp(-SMOOTHING * delta))
+
+
+## Down low, with bent knees and flat feet.
+func crouch(moving: Vector3, delta: float) -> void:
+	const DROP := 0.36
+	const STRIDE := 0.26
+	var speed := Vector2(moving.x, moving.z).length()
+	_step_along(moving, 2.0 + speed * 2.6, delta)
+	var stride := STRIDE * minf(speed / 1.2, 1.0)
+	var pose: Dictionary[String, Vector3] = {
+		"Chest": Vector3(-0.5, sin(_step) * stride * 0.4, 0.0),
+		"Head": Vector3(0.42, 0.0, 0.0),
+	}
+	for side: Array in [["Left", 0.0], ["Right", PI]]:
+		var phase: float = _step + side[1]
+		var out := -1.0 if side[0] == "Left" else 1.0
+		# One foot a little in front when standing still.
+		var ahead := 0.06 - out * 0.1 * (1.0 - stride / STRIDE) + sin(phase) * stride
+		var leg := _bend_leg(DROP + maxf(cos(phase), 0.0) * stride * 0.5, ahead)
+		pose["Thigh" + side[0]] = Vector3(leg.x, 0.0, out * 0.12)
+		pose["Shin" + side[0]] = Vector3(leg.y, 0.0, 0.0)
+		pose["Foot" + side[0]] = Vector3(-leg.x - leg.y, 0.0, 0.0)
+		pose["UpperArm" + side[0]] = Vector3(0.55 - sin(phase) * stride, 0.0, out * 0.15)
+		pose["LowerArm" + side[0]] = Vector3(1.0, 0.0, 0.0)
+	_pose(pose, Vector3(0.0, -DROP, 0.0), 1.0 - exp(-SMOOTHING * delta))
+
+
+## On the surface of the water, which is 1.35 m above this node: front crawl when moving,
+## and treading water when still.
+func swim(moving: Vector3, delta: float) -> void:
+	var speed := Vector2(moving.x, moving.z).length()
+	var crawls := speed > 0.6
+	_step_along(moving, 2.5 + speed * 1.2, delta)
+	var pose: Dictionary[String, Vector3] = {
+		"Hips": Vector3(-1.25 if crawls else -0.2, 0.0, 0.0),
+		"Chest": Vector3(0.1, sin(_step) * 0.2 if crawls else 0.0, 0.0),
+		"Head": Vector3(0.85 if crawls else 0.1, 0.0, 0.0),
+	}
+	for side: Array in [["Left", 0.0], ["Right", PI]]:
+		var phase: float = _step + side[1]
+		var out := -1.0 if side[0] == "Left" else 1.0
+		if crawls:
+			# The arms go around: from far ahead down through the water, and back over it.
+			pose["UpperArm" + side[0]] = Vector3(-phase, 0.0, out * 0.15)
+			pose["LowerArm" + side[0]] = Vector3(0.2 + maxf(sin(phase), 0.0), 0.0, 0.0)
+			pose["Thigh" + side[0]] = Vector3(sin(_step * 2.0 + side[1]) * 0.3, 0.0, 0.0)
+			pose["Shin" + side[0]] = Vector3(-0.25, 0.0, 0.0)
+			pose["Foot" + side[0]] = Vector3(-0.7, 0.0, 0.0)
+		else:
+			pose["UpperArm" + side[0]] = Vector3(0.5, 0.0, out * (0.8 + 0.25 * sin(_step)))
+			pose["LowerArm" + side[0]] = Vector3(0.6, 0.0, 0.0)
+			pose["Thigh" + side[0]] = Vector3(0.55 + sin(phase) * 0.35, 0.0, out * 0.15)
+			pose["Shin" + side[0]] = Vector3(-0.8 + cos(phase) * 0.35, 0.0, 0.0)
+	_pose(pose, Vector3(0.0, 0.28, 0.45) if crawls else Vector3(0.0, -0.05, 0.0), 1.0 - exp(-8.0 * delta))
+
+
+## Up a wall: the hands reach for the edge first, and then push the body over it.
+## [param seconds] is how long ago the climb started.
+func climb(seconds: float, delta: float) -> void:
+	_facing = lerp_angle(_facing, 0.0, 1.0 - exp(-12.0 * delta))
+	$Model.rotation.y = _facing
+	var reaching := seconds < 0.25
+	var pose: Dictionary[String, Vector3] = {
+		"Chest": Vector3(-0.1 if reaching else -0.55, 0.0, 0.0),
+		"Head": Vector3(0.3, 0.0, 0.0),
+		"ThighLeft": Vector3(0.9 if reaching else 1.5, 0.0, 0.0),
+		"ShinLeft": Vector3(-1.3 if reaching else -1.7, 0.0, 0.0),
+		"ThighRight": Vector3(0.1 if reaching else 0.6, 0.0, 0.0),
+		"ShinRight": Vector3(-0.4 if reaching else -1.1, 0.0, 0.0),
+	}
+	for side: String in ["Left", "Right"]:
+		pose["UpperArm" + side] = Vector3(2.3 if reaching else 0.7, 0.0, 0.0)
+		pose["LowerArm" + side] = Vector3(0.3, 0.0, 0.0)
+	_pose(pose, Vector3.ZERO, 1.0 - exp(-SMOOTHING * delta))
 
 
 ## Riding a bike. [param holds] is what the hands and feet are on: left hand, right hand,
@@ -264,6 +331,31 @@ func _standing(limb: String) -> Transform3D:
 
 
 # --- Posing -------------------------------------------------------------------------
+
+## Turns the body the way it moves, and moves the steps on by [param rate] per second.
+func _step_along(moving: Vector3, rate: float, delta: float) -> void:
+	var speed := Vector2(moving.x, moving.z).length()
+	var backwards := moving.z > 0.3 * speed and speed > 0.4
+	if speed > 0.4:
+		var ahead := -moving if backwards else moving
+		_facing = lerp_angle(_facing, atan2(-ahead.x, -ahead.z), 1.0 - exp(-10.0 * delta))
+	else:
+		_facing = lerp_angle(_facing, 0.0, 1.0 - exp(-6.0 * delta))
+	$Model.rotation.y = _facing
+	_step = fmod(_step + rate * delta * (-1.0 if backwards else 1.0), TAU)
+
+
+## The angles of thigh and shin that put the ankle [param drop] closer to the hips than a
+## straight leg, and [param ahead] of them.
+func _bend_leg(drop: float, ahead: float) -> Vector2:
+	const THIGH := 0.42
+	const SHIN := 0.40
+	var down := THIGH + SHIN - drop
+	var length := minf(Vector2(down, ahead).length(), THIGH + SHIN - 0.001)
+	var knee := acos(clampf((THIGH * THIGH + SHIN * SHIN - length * length) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	var hip := acos(clampf((THIGH * THIGH + length * length - SHIN * SHIN) / (2.0 * THIGH * length), -1.0, 1.0))
+	return Vector2(atan2(ahead, down) + hip, knee - PI)
+
 
 func _pose(angles: Dictionary[String, Vector3], hips: Vector3, amount: float) -> void:
 	for limb in _limbs:

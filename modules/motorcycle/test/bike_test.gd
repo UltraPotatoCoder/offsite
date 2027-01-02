@@ -16,6 +16,7 @@ func _ready() -> void:
 	_noise.frequency = 0.012
 	_build_ground()
 	Motorcycle.water_height = water_height
+	CapsulePlayer.water_height = water_height
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

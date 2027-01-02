@@ -124,7 +124,7 @@ var _holds: Array[Node3D] = []
 @onready var _tail: Node3D = _part("Tail")
 @onready var _tail_rest := _tail.transform
 @onready var _seat: Node3D = $Visual/Seat
-@onready var _reach: Area3D = $Reach
+@onready var _reach: Interactable = $Reach
 @onready var _prompt: Label3D = $Prompt
 
 
@@ -157,6 +157,7 @@ func _ready() -> void:
 	_visual.top_level = true
 	_set_place(global_transform)
 
+	_reach.used.connect(func(_peer_id: int) -> void: ask_to_ride())
 	Events.riders_requested.connect(_announce_rider)
 	Events.player_left.connect(_on_player_left)
 	Events.rider_stood.connect(_on_rider_stood)
@@ -280,22 +281,15 @@ func _process(delta: float) -> void:
 	_wobble_tail(delta)
 	_visual.rotate_object_local(Vector3.BACK, -lean)
 	_move_parts(delta)
-	var too_deep := is_ridden_by_me() and _front_depth > data.wading_depth
-	_prompt.text = "Too deep" if too_deep else "E  Ride"
-	_prompt.position.y = 2.2 if too_deep else 1.75
-	_prompt.visible = too_deep or rider_id == 0 and _is_closest_to_me()
+	_prompt.visible = is_ridden_by_me() and _front_depth > data.wading_depth
 
 
+## Getting on goes through the Interactable, and this is for getting off.
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("interact"):
-		return
-	if is_ridden_by_me():
+	if event.is_action_pressed("interact") and is_ridden_by_me():
 		if is_on_ground() and velocity.length() < GET_OFF_SPEED:
-			_ask_to_get_off.rpc_id(1, net_position, net_pose)
 			get_viewport().set_input_as_handled()
-	elif rider_id == 0 and _is_closest_to_me():
-		ask_to_ride()
-		get_viewport().set_input_as_handled()
+			_ask_to_get_off.rpc_id(1, net_position, net_pose)
 
 
 ## Asks the host for the bike. rider_id changes when it says yes.
@@ -365,6 +359,7 @@ func _on_rider_stood(peer_id: int, standing: bool) -> void:
 
 func _on_rider_changed(before: int) -> void:
 	var me := multiplayer.get_unique_id()
+	_reach.enabled = rider_id == 0
 	_send_in = 0.0
 	_crashed = false
 	_rider_stands = false
@@ -699,20 +694,6 @@ func _find_exit() -> Transform3D:
 		if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 			return Transform3D(turn, ground.position + Vector3.UP * 0.05)
 	return Transform3D(turn, global_position + Vector3.UP * 1.3)
-
-
-func _is_closest_to_me() -> bool:
-	var distance := _distance_to_me()
-	return distance < INF and not get_tree().get_nodes_in_group(GROUP).any(
-			func(bike: Motorcycle) -> bool: return bike.rider_id == 0 and bike._distance_to_me() < distance)
-
-
-func _distance_to_me() -> float:
-	for body in _reach.get_overlapping_bodies():
-		# A player who just left the game stays in this list for one more moment.
-		if body.is_inside_tree() and body.is_multiplayer_authority():
-			return global_position.distance_to(body.global_position)
-	return INF
 
 
 func _bring_nearest() -> void:

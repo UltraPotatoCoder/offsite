@@ -12,6 +12,12 @@ const WALK_LENGTHS: Array[float] = [3.0, 4.2, 6.0]
 const RIDE_LENGTHS: Array[float] = [2.6, 3.8, 5.6]
 const NEAR := 0.05
 const FIRST_PERSON_FOV := 80.0
+const EYES := Vector3(0.0, 1.66, -0.12)
+## In first person the view stays this close to the middle of the body, so that it never
+## gets into a wall.
+const MAX_EYES_AHEAD := 0.3
+## Pushed this close by a wall, the camera would look into the player's own head.
+const TOO_CLOSE := 0.6
 
 ## 0 to 2 are the third-person distances, and 3 is first person.
 var view := 0
@@ -23,10 +29,12 @@ var _yaw := 0.0
 var _seconds_since_look := 0.0
 var _speed := 0.0
 var _last_position := Vector3.ZERO
+## How high the camera looks from on foot, and whether first person follows the head.
+var _height := 1.6
+var _follows_head := false
 
 @onready var _arm: SpringArm3D = $SpringArm3D
 @onready var _camera: Camera3D = $SpringArm3D/Camera3D
-@onready var _rest_position := position
 @onready var _rest_fov := _camera.fov
 
 
@@ -38,6 +46,13 @@ func setup(survivor: Survivor) -> void:
 
 func is_first_person() -> bool:
 	return view == WALK_LENGTHS.size()
+
+
+## For crouching, swimming and climbing. In first person the view normally stays still,
+## and with [param follows_head] it goes where the head goes.
+func set_height(height: float, follows_head: bool) -> void:
+	_height = height
+	_follows_head = follows_head
 
 
 func ride(seat: Node3D) -> void:
@@ -58,7 +73,7 @@ func walk() -> void:
 	var pitch := global_rotation.x
 	_seat = null
 	top_level = false
-	transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, 0.0)), _rest_position)
+	transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, 0.0)), Vector3.UP * _height)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -74,7 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var falling := _survivor.is_falling()
 	var from_eyes := is_first_person() and not falling
-	_survivor.hide_head(from_eyes)
+	_survivor.hide_head(from_eyes or not falling and _arm.get_hit_length() < TOO_CLOSE)
 	_seconds_since_look += delta
 
 	var place := _survivor.hips_transform().origin
@@ -96,7 +111,8 @@ func _process(delta: float) -> void:
 		global_basis = Basis.from_euler(Vector3(rotation.x, _yaw, roll))
 	else:
 		_speed = 0.0
-		position = Vector3(0.0, 1.66, -0.12) if from_eyes else _rest_position
+		var target := _eyes_on_foot() if from_eyes else Vector3.UP * _height
+		position = position.lerp(target, 1.0 - exp(-14.0 * delta))
 	_last_position = place
 
 	if from_eyes:
@@ -107,6 +123,14 @@ func _process(delta: float) -> void:
 		var length := RIDE_LENGTHS[step] + _speed * 0.03 if riding else WALK_LENGTHS[step]
 		_arm.spring_length = lerpf(_arm.spring_length, length, 1.0 - exp(-10.0 * delta))
 	_camera.fov = (FIRST_PERSON_FOV if from_eyes else _rest_fov) + _speed * 0.35
+
+
+func _eyes_on_foot() -> Vector3:
+	if not _follows_head:
+		return EYES
+	var eyes: Vector3 = get_parent().to_local(_survivor.eye_position())
+	var ahead := Vector2(eyes.x, eyes.z).limit_length(MAX_EYES_AHEAD)
+	return Vector3(ahead.x, eyes.y, ahead.y)
 
 
 func _look_ahead() -> void:

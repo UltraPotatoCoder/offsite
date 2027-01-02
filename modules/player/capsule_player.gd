@@ -1,11 +1,35 @@
 class_name CapsulePlayer
 extends CharacterBody3D
 ## The player, who walks, rides, falls and gets hurt. The capsule is only what bumps into
-## things: the visible body is the Survivor node. Step 2 adds the rest of the movement.
+## things: the visible body is the Survivor node.
 ## Each PC moves its own player, and the synchronizer sends it to the others.
 
-const SPEED := 6.0
+## What the body is doing on foot. The others see it too.
+enum Stance { STAND, CROUCH, SWIM, CLIMB }
+
+# Speeds in m/s. Shift is the fast one.
+const WALK_SPEED := 3.0
+const RUN_SPEED := 6.5
+const CROUCH_SPEED := 1.6
+const SWIM_SPEED := 2.0
+const FAST_SWIM_SPEED := 3.2
 const JUMP_SPEED := 5.0
+## How quickly the speed changes, in m/s², on the ground and in the air.
+const GROUND_GRIP := 30.0
+const AIR_GRIP := 8.0
+const STANDING_HEIGHT := 1.8
+const CROUCHING_HEIGHT := 1.2
+## Walls between these heights can be climbed with Space. Lower ones are a normal jump.
+const MIN_CLIMB := 0.45
+const MAX_CLIMB := 1.7
+## Climbing out of water starts lower down.
+const SWIM_CLIMB_EXTRA := 0.5
+## Water deeper than this, measured from the feet, makes the player swim.
+const SWIM_DEPTH := 1.3
+## How deep the feet hang while swimming, which keeps the head above the water.
+const FLOAT_DEPTH := 1.35
+## Crouching in deeper water than this would put the head under.
+const CROUCH_DEPTH := 0.5
 ## Flying is only for testing. Shift crosses the whole map in under a minute.
 const FLY_SPEED := 30.0
 const FAST_FLY_SPEED := 400.0
@@ -19,6 +43,10 @@ const STAND_UP_SECONDS := 0.35
 const COLOURS: Array[Color] = [
 	Color("b5392b"), Color("3f7cac"), Color("d9a441"), Color("6a994e"),
 ]
+
+## Tells how high the water surface is at a position. The level sets it, and without it
+## there is no water.
+static var water_height := Callable()
 
 ## Set before the node enters the tree.
 var peer_id := 1
@@ -41,6 +69,14 @@ var flying := false
 			is_standing = value
 			Events.rider_stood.emit(peer_id, value)
 
+@export var stance := Stance.STAND:
+	set(value):
+		if value != stance:
+			stance = value
+			_stance_seconds = 0.0
+			if is_node_ready():
+				_on_stance_changed()
+
 var health := MAX_HEALTH
 ## From 0 to 1. Step 7 sets it from the gear you wear.
 var protection := 0.0
@@ -54,10 +90,18 @@ var _seconds_since_hurt := 0.0
 var _last_position := Vector3.ZERO
 var _seen_speed := Vector3.ZERO
 var _ride_speed := 0.0
+var _stance_seconds := 0.0
+var _climb_from := Vector3.ZERO
+var _climb_to := Vector3.ZERO
+## From 0 to 1, and how long the whole climb takes.
+var _climbed := 0.0
+var _climb_seconds := 1.0
+var _shape := CapsuleShape3D.new()
 
 @onready var _survivor: Survivor = $Survivor
 @onready var _pivot: PlayerCamera = $CameraPivot
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+@onready var _interactor: PlayerInteractor = $Interactor
 
 
 func _enter_tree() -> void:
@@ -70,6 +114,9 @@ func _ready() -> void:
 	_survivor.set_accent(material)
 	$NameLabel.text = "Player %d" % (slot + 1)
 	$NameLabel.visible = not is_multiplayer_authority()
+	# Every player needs their own, because crouching changes it.
+	_shape.radius = 0.4
+	$CollisionShape3D.shape = _shape
 
 	set_physics_process(is_multiplayer_authority())
 	set_process_unhandled_input(is_multiplayer_authority())
@@ -80,6 +127,8 @@ func _ready() -> void:
 		$CameraPivot/SpringArm3D.add_excluded_object(get_rid())
 		_camera.make_current()
 		_change_health(0.0)
+		_interactor.active = true
+	_on_stance_changed()
 
 	_last_position = global_position
 	Events.ride_started.connect(_on_ride_started)
@@ -100,38 +149,86 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pivot.rotation.x = clampf(_pivot.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -1.2, 0.6)
 	elif event.is_action_pressed("fly") and OS.is_debug_build():
 		flying = not flying
+		stance = Stance.STAND
 		$CollisionShape3D.disabled = flying
 		velocity = Vector3.ZERO
 
 
-## Turns the body and camera, in radians. 0 is north, a quarter turn is west.
+## Turns the body and camera, in radians. 0 is north, a quarter turn is west. Call it
+## before moving the player somewhere else: it also stops a climb.
 func look_towards(yaw: float) -> void:
+	stance = Stance.STAND
 	rotation.y = yaw
 	_pivot.rotation.x = -0.15
 
 
 func _physics_process(delta: float) -> void:
+	# While a menu is open the keys do nothing.
+	var has_controls := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var input := Vector2.ZERO
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if has_controls:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if flying:
-			_fly(input)
-			return
-		if is_on_floor() and Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP_SPEED
 	if flying:
+		if has_controls:
+			_fly(input)
 		return
-	if not is_on_floor():
-		velocity += get_gravity() * delta
+	if stance == Stance.CLIMB:
+		_climb(delta)
+		return
 
-	var direction := basis * Vector3(input.x, 0.0, input.y)
-	velocity.x = direction.x * SPEED
-	velocity.z = direction.z * SPEED
+	var depth := _depth_at(global_position)
+	_choose_stance(depth, has_controls and Input.is_action_pressed("crouch"))
+	if has_controls and Input.is_action_just_pressed("jump"):
+		if _start_climb():
+			return
+		if stance == Stance.STAND and is_on_floor():
+			velocity.y = JUMP_SPEED
+
+	var wanted := basis * Vector3(input.x, 0.0, input.y) * _pace(input, depth)
+	if stance == Stance.SWIM:
+		wanted.y = clampf((depth - FLOAT_DEPTH) * 4.0, -3.0, 3.0)
+		velocity = velocity.lerp(wanted, 1.0 - exp(-5.0 * delta))
+	else:
+		if not is_on_floor():
+			velocity += get_gravity() * delta
+		var grip := GROUND_GRIP if is_on_floor() else AIR_GRIP
+		var along := Vector2(velocity.x, velocity.z).move_toward(Vector2(wanted.x, wanted.z), grip * delta)
+		velocity.x = along.x
+		velocity.z = along.y
 	var falling := -velocity.y
 	var was_on_floor := is_on_floor()
 	move_and_slide()
 	if is_on_floor() and not was_on_floor:
 		_land(falling, Vector3(velocity.x, -2.0, velocity.z))
+
+
+func _choose_stance(depth: float, wants_to_crouch: bool) -> void:
+	# Swimming ends in shallower water than it starts, so it does not switch back and forth.
+	var still_swims := stance == Stance.SWIM and depth > (1.2 if is_on_floor() else 1.0)
+	if depth > SWIM_DEPTH or still_swims:
+		stance = Stance.SWIM
+	elif (wants_to_crouch and depth < CROUCH_DEPTH) or (stance == Stance.CROUCH and not _has_headroom()):
+		stance = Stance.CROUCH
+	else:
+		stance = Stance.STAND
+
+
+## The speed for the keys that are held. Running only works forwards.
+func _pace(input: Vector2, depth: float) -> float:
+	var fast := input.y < -0.1 and Input.is_action_pressed("sprint")
+	if stance == Stance.SWIM:
+		return FAST_SWIM_SPEED if fast else SWIM_SPEED
+	if stance == Stance.CROUCH:
+		return CROUCH_SPEED
+	# Wading is slower, the deeper the water.
+	return (RUN_SPEED if fast else WALK_SPEED) * lerpf(1.0, 0.5, clampf(depth / SWIM_DEPTH, 0.0, 1.0))
+
+
+func _depth_at(place: Vector3) -> float:
+	if not water_height.is_valid():
+		return 0.0
+	var surface: float = water_height.call(place)
+	return maxf(surface - place.y, 0.0)
 
 
 ## Goes where the camera looks, with Space to rise and Ctrl to sink.
@@ -142,7 +239,101 @@ func _fly(input: Vector2) -> void:
 	move_and_slide()
 
 
+# --- Climbing -----------------------------------------------------------------------
+
+## Climbs onto what is in front, if it is a wall that is low enough with room on top.
+func _start_climb() -> bool:
+	var ahead := -global_basis.z
+	var highest := MAX_CLIMB + (SWIM_CLIMB_EXTRA if stance == Stance.SWIM else 0.0)
+	for height: float in [0.35, 0.8, 1.2, 1.6, 2.1]:
+		if height > highest:
+			break
+		var from := global_position + Vector3.UP * height
+		var wall := _ray(from, from + ahead * 0.8)
+		if wall.is_empty():
+			continue
+		var face: Vector3 = wall["position"]
+		var normal: Vector3 = wall["normal"]
+		# A slope is for walking, and a wall has to be in front and not alongside.
+		if absf(normal.y) > 0.5 or normal.dot(ahead) > -0.4:
+			continue
+		var above := face + ahead * 0.1
+		above.y = global_position.y + highest
+		var top := _ray(above, above + Vector3.DOWN * (highest - MIN_CLIMB))
+		if top.is_empty() or (top["normal"] as Vector3).y < 0.7:
+			continue
+		var rise := (top["position"] as Vector3).y - global_position.y
+		var over := ahead * (from.distance_to(face) + 0.3)
+		# A little higher than the top, so that a rough edge is not in the way.
+		var lifted := Vector3.UP * (rise + 0.15)
+		if _is_free(global_position, lifted) and _is_free(global_position + lifted, over):
+			_climb_from = global_position
+			_climb_to = global_position + over + Vector3.UP * (rise + 0.02)
+			_climbed = 0.0
+			_climb_seconds = 0.35 + 0.25 * rise
+			velocity = Vector3.ZERO
+			stance = Stance.CLIMB
+			return true
+	return false
+
+
+## First up along the wall, then over the edge.
+func _climb(delta: float) -> void:
+	_climbed = minf(_climbed + delta / _climb_seconds, 1.0)
+	var place := _climb_from.lerp(_climb_to, smoothstep(0.55, 1.0, _climbed))
+	place.y = lerpf(_climb_from.y, _climb_to.y, smoothstep(0.0, 0.7, _climbed))
+	global_position = place
+	if _climbed >= 1.0:
+		stance = Stance.STAND if _has_headroom() else Stance.CROUCH
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+
+
+## True when a crouching body can move from [param place] without bumping into anything.
+func _is_free(place: Vector3, motion: Vector3) -> bool:
+	var query := _body_query(place + Vector3.UP * 0.05, CROUCHING_HEIGHT - 0.1)
+	query.motion = motion
+	return get_world_3d().direct_space_state.cast_motion(query)[0] >= 1.0
+
+
+func _has_headroom() -> bool:
+	# From a bit above the feet, so that sloping ground does not count.
+	var query := _body_query(global_position + Vector3.UP * 0.15, STANDING_HEIGHT - 0.15)
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## A body slightly thinner than the real one, with its lowest point at [param feet].
+func _body_query(feet: Vector3, height: float) -> PhysicsShapeQueryParameters3D:
+	var body := CapsuleShape3D.new()
+	body.radius = 0.35
+	body.height = height
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform.origin = feet + Vector3.UP * height / 2.0
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	return query
+
+
+## Runs on every PC, so that a crouching player is also low for the others.
+func _on_stance_changed() -> void:
+	_shape.height = CROUCHING_HEIGHT if stance == Stance.CROUCH else STANDING_HEIGHT
+	$CollisionShape3D.position.y = _shape.height / 2.0
+	match stance:
+		Stance.CROUCH:
+			_pivot.set_height(0.95, true)
+		Stance.SWIM:
+			_pivot.set_height(1.75, true)
+		Stance.CLIMB:
+			_pivot.set_height(1.6, true)
+		_:
+			_pivot.set_height(1.6, false)
+
+
 func _process(delta: float) -> void:
+	_stance_seconds += delta
 	if is_multiplayer_authority() and health < MAX_HEALTH:
 		_seconds_since_hurt += delta
 		if _seconds_since_hurt > HEAL_AFTER_SECONDS:
@@ -152,7 +343,9 @@ func _process(delta: float) -> void:
 		_seconds_down += delta
 		if is_multiplayer_authority():
 			global_position = _survivor.hips_transform().origin
-			if (_survivor.is_lying_still() and _seconds_down > DOWN_SECONDS.x) or _seconds_down > DOWN_SECONDS.y:
+			# Nobody stays lying in deep water.
+			var in_water := _depth_at(global_position) > 0.8 and _seconds_down > 0.8
+			if in_water or (_survivor.is_lying_still() and _seconds_down > DOWN_SECONDS.x) or _seconds_down > DOWN_SECONDS.y:
 				_stand_up()
 	elif is_instance_valid(_seat):
 		global_transform = _seat.global_transform
@@ -167,7 +360,16 @@ func _process(delta: float) -> void:
 		_seen_speed = _seen_speed.lerp(moved.limit_length(20.0), 1.0 - exp(-12.0 * delta))
 		var in_air := absf(_seen_speed.y) > 2.0 and absf(_seen_speed.y) > Vector2(_seen_speed.x, _seen_speed.z).length()
 		var on_floor := is_on_floor() if is_multiplayer_authority() else not in_air
-		_survivor.walk(global_basis.inverse() * _seen_speed, on_floor, delta)
+		var moving := global_basis.inverse() * _seen_speed
+		match stance:
+			Stance.CROUCH:
+				_survivor.crouch(moving, delta)
+			Stance.SWIM:
+				_survivor.swim(moving, delta)
+			Stance.CLIMB:
+				_survivor.climb(_stance_seconds, delta)
+			_:
+				_survivor.walk(moving, on_floor, delta)
 	_last_position = global_position
 
 
@@ -178,6 +380,8 @@ func _on_ride_started(rider_id: int, seat: Node3D, holds: Array[Node3D]) -> void
 		return
 	if is_down and is_multiplayer_authority():
 		is_down = false
+	if is_multiplayer_authority():
+		stance = Stance.STAND
 	flying = false
 	_seat = seat
 	_holds = holds
@@ -216,6 +420,7 @@ func _set_on_foot(on_foot: bool) -> void:
 	$CollisionShape3D.set_deferred("disabled", not on_foot)
 	$NameLabel.position.y = 2.1 if on_foot else 1.3
 	set_physics_process(on_foot and is_multiplayer_authority())
+	_interactor.active = on_foot and is_multiplayer_authority()
 	set_process_unhandled_input(is_multiplayer_authority() and not is_down)
 
 
@@ -251,6 +456,8 @@ func _stand_up() -> void:
 func _on_down_changed() -> void:
 	if is_down:
 		_leave_seat()
+		if is_multiplayer_authority():
+			stance = Stance.STAND
 		_seconds_down = 0.0
 		_set_on_foot(false)
 		_survivor.fall(fall_speed)

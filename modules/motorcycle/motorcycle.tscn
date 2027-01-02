@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://modules/motorcycle/motorcycle.gd" id="1"]
 [ext_resource type="Resource" path="res://modules/motorcycle/data/rally_bike.tres" id="2"]
 [ext_resource type="PackedScene" path="res://modules/motorcycle/models/rally_bike.glb" id="3"]
+[ext_resource type="Script" path="res://modules/core/interactable.gd" id="4"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.28
@@ -35,9 +36,12 @@ shape = SubResource("shape")
 [node name="Seat" type="Marker3D" parent="Visual"]
 
 [node name="Reach" type="Area3D" parent="."]
-collision_layer = 0
-collision_mask = 2
-monitorable = false
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4")
+text = "Ride"
+prompt_position = Vector3(0, 1.75, 0)
 
 [node name="Shape" type="CollisionShape3D" parent="Reach"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
@@ -45,12 +49,12 @@ shape = SubResource("reach")
 
 [node name="Prompt" type="Label3D" parent="."]
 visible = false
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
 pixel_size = 0.0007
 billboard = 1
 no_depth_test = true
 fixed_size = true
-text = "E  Ride"
+text = "Too deep"
 font_size = 56
 outline_size = 14
 
