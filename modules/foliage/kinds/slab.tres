@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/slab_0.res" id="1_jfqgk"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_srnfd"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/slab_1.res" id="3_78fu8"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_bl040"]
+points = PackedVector3Array(-1.7, -0.175, -0.72, -1.0200001, -0.175, -1.2, -0.93500006, -0.35, -0.66, -1.7, -0.175, 0.72, -1.0200001, -0.175, 1.2, -0.93500006, -0.35, 0.66, -1.7, 0.175, -0.72, -1.0200001, 0.175, -1.2, -0.93500006, 0.35, -0.66, -1.7, 0.175, 0.72, -1.0200001, 0.175, 1.2, -0.93500006, 0.35, 0.66, 1.7, -0.175, -0.72, 1.0200001, -0.175, -1.2, 0.93500006, -0.35, -0.66, 1.7, -0.175, 0.72, 1.0200001, -0.175, 1.2, 0.93500006, -0.35, 0.66, 1.7, 0.175, -0.72, 1.0200001, 0.175, -1.2, 0.93500006, 0.35, -0.66, 1.7, 0.175, 0.72, 1.0200001, 0.175, 1.2, 0.93500006, 0.35, 0.66)
+
+[resource]
+script = ExtResource("2_srnfd")
+near_model = ExtResource("1_jfqgk")
+simple_model = ExtResource("3_78fu8")
+grow_in = 0.35
+shape = SubResource("ConvexPolygonShape3D_bl040")
+shape_up = 0.2099999964237213

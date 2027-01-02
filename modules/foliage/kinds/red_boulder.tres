@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/red_boulder_0.res" id="1_wsy8x"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_0elug"]
+[ext_resource type="Texture2D" path="res://modules/art/foliage/far_trees.png" id="3_b3jf2"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/red_boulder_1.res" id="4_mbn14"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_qxlvh"]
+points = PackedVector3Array(-1, -0.5, -0.54, -0.6, -0.5, -0.9, -0.55, -1, -0.495, -1, -0.5, 0.54, -0.6, -0.5, 0.9, -0.55, -1, 0.495, -1, 0.5, -0.54, -0.6, 0.5, -0.9, -0.55, 1, -0.495, -1, 0.5, 0.54, -0.6, 0.5, 0.9, -0.55, 1, 0.495, 1, -0.5, -0.54, 0.6, -0.5, -0.9, 0.55, -1, -0.495, 1, -0.5, 0.54, 0.6, -0.5, 0.9, 0.55, -1, 0.495, 1, 0.5, -0.54, 0.6, 0.5, -0.9, 0.55, 1, -0.495, 1, 0.5, 0.54, 0.6, 0.5, 0.9, 0.55, 1, 0.495)
+
+[resource]
+script = ExtResource("2_0elug")
+near_model = ExtResource("1_wsy8x")
+simple_model = ExtResource("4_mbn14")
+sheet = ExtResource("3_b3jf2")
+picture = 13
+picture_width = 3.6
+picture_from_size = 1.3
+shape = SubResource("ConvexPolygonShape3D_qxlvh")
+shape_up = 0.6

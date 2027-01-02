@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/snow_pine_0.res" id="1_vqo27"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_c4igc"]
+[ext_resource type="Texture2D" path="res://modules/art/foliage/far_trees.png" id="3_mdqay"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/snow_pine_1.res" id="4_4xcvd"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_uqes8"]
+height = 8.0
+radius = 0.32
+
+[resource]
+script = ExtResource("2_c4igc")
+near_model = ExtResource("1_vqo27")
+simple_model = ExtResource("4_4xcvd")
+sheet = ExtResource("3_mdqay")
+picture = 3
+picture_width = 14.6
+shape = SubResource("CylinderShape3D_uqes8")
+shape_up = 4.0

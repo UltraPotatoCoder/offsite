@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/birch_0.res" id="1_224va"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_fcbx5"]
+[ext_resource type="Texture2D" path="res://modules/art/foliage/far_trees.png" id="3_mi1d5"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/birch_1.res" id="4_xwxjw"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_187jq"]
+height = 6.0
+radius = 0.22
+
+[resource]
+script = ExtResource("2_fcbx5")
+near_model = ExtResource("1_224va")
+simple_model = ExtResource("4_xwxjw")
+sheet = ExtResource("3_mi1d5")
+picture = 1
+picture_width = 11.8
+shape = SubResource("CylinderShape3D_187jq")
+shape_up = 3.0

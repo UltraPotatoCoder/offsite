@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/fern_0.res" id="1_f0dbi"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_u5lqd"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/fern_1.res" id="3_n5aps"]
+
+[resource]
+script = ExtResource("2_u5lqd")
+near_model = ExtResource("1_f0dbi")
+simple_model = ExtResource("3_n5aps")
+grow_in = 0.35

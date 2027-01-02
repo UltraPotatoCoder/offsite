@@ -1,0 +1,366 @@
+diff --git a/game/level.gd b/game/level.gd
+index c31533c..0672fc6 100644
+--- a/game/level.gd
++++ b/game/level.gd
+@@ -4,7 +4,6 @@ extends Node3D
+ 
+ const PLAYER := preload("res://modules/player/capsule_player.tscn")
+ const BIKE_BAGS := preload("res://modules/inventory/bike_bags.tscn")
+-const MAP_EDGE := 8150.0
+ ## Below this somebody has fallen off the world.
+ const LOWEST := -60.0
+ ## How long a player hangs in the air after a jump, while the ground there becomes solid.
+@@ -31,6 +30,9 @@ const JUMPS: Dictionary[String, Vector3] = {
+ 	"South-east corner": Vector3(7820, 7820, 45),
+ }
+ 
++## The player cannot walk further from the middle than this.
++@export var map_edge := 8150.0
++
+ var _held_for := 0.0
+ var _held_at := Vector3.ZERO
+ 
+@@ -68,11 +70,19 @@ func _ready() -> void:
+ 	Events.session_started.connect(_on_session_started)
+ 	Events.player_joined.connect(_on_player_joined)
+ 	Events.player_left.connect(_on_player_left)
++	Events.world_moved.connect(_on_world_moved)
+ 	for place in JUMPS:
+ 		TestMenu.add_button(self, "Go to", place, _jump.bind(JUMPS[place]))
+ 	TestMenu.add_button(self, "Graphics", "FSR 2.2 on or off", _switch_fsr)
+ 
+ 
++## Moves what has its place in the world. Everybody else listens to the same signal.
++func _on_world_moved(by: Vector3) -> void:
++	for thing: Node3D in [_places, $SpawnPoints, $BikeSpot]:
++		thing.position += by
++	_held_at += by
++
++
+ func _physics_process(delta: float) -> void:
+ 	var player := _own_player()
+ 	# Bikes and falling bodies find their own way back to the ground.
+@@ -84,8 +94,8 @@ func _physics_process(delta: float) -> void:
+ 		player.position = _held_at
+ 		player.velocity = Vector3.ZERO
+ 		return
+-	player.position.x = clampf(player.position.x, -MAP_EDGE, MAP_EDGE)
+-	player.position.z = clampf(player.position.z, -MAP_EDGE, MAP_EDGE)
++	var inside := Vector3(map_edge, INF, map_edge)
++	player.position = WorldOrigin.to_here(WorldOrigin.to_world(player.position).clamp(-inside, inside))
+ 	# Nobody can end up under the ground, not even when it was still loading.
+ 	var ground := _world.ground_height(player.position)
+ 	if player.flying:
+diff --git a/modules/core/events.gd b/modules/core/events.gd
+index 52488d5..9b47077 100644
+--- a/modules/core/events.gd
++++ b/modules/core/events.gd
+@@ -20,6 +20,10 @@ signal session_ended(reason: String)
+ signal player_joined(peer_id: int)
+ signal player_left(peer_id: int)
+ 
++# The world, sent by the world module.
++## Everything in the scene moves by this much, now. See WorldOrigin.
++signal world_moved(by: Vector3)
++
+ # Riding, sent on every PC: rider_stood by the player module, the rest by the motorcycle module.
+ ## A player got on and sits at [param seat]. [param holds] is where the left hand, right
+ ## hand, left foot and right foot go.
+diff --git a/modules/inventory/inventories.gd b/modules/inventory/inventories.gd
+index 42f6d0b..197046d 100644
+--- a/modules/inventory/inventories.gd
++++ b/modules/inventory/inventories.gd
+@@ -58,6 +58,9 @@ func _ready() -> void:
+ 	Events.player_left.connect(_on_player_left)
+ 	Events.ride_started.connect(_on_ride_started)
+ 	Events.ride_ended.connect(_on_ride_ended)
++	Events.world_moved.connect(func(by: Vector3) -> void:
++		for thing: DroppedItem in _dropped.values():
++			thing.position += by)
+ 	for item in Items.all_items():
+ 		var count := mini(item.max_stack, 5)
+ 		TestMenu.add_button(self, "Items", "%d %s" % [count, item.display_name],
+@@ -172,7 +175,7 @@ func drop(holder: String, at: Vector2i, item: StringName, count: int) -> void:
+ 	if player != null:
+ 		# Worked out here, because the host only has solid ground around its own player.
+ 		var ahead := -player.global_basis.z * 0.9 + player.global_basis.x * randf_range(-0.3, 0.3)
+-		_ask_to_drop.rpc_id(1, holder, at, item, count, _ground_below(player.global_position + ahead))
++		_ask_to_drop.rpc_id(1, holder, at, item, count, WorldOrigin.to_world(_ground_below(player.global_position + ahead)))
+ 
+ 
+ # --- On the host --------------------------------------------------------------------
+@@ -286,6 +289,7 @@ func _ask_to_search(holder: String) -> void:
+ 
+ @rpc("any_peer", "call_local", "reliable")
+ func _ask_to_drop(holder: String, at: Vector2i, item: StringName, count: int, place: Vector3) -> void:
++	place = WorldOrigin.to_here(place)
+ 	var bag := _bag_with(holder, at, item)
+ 	if bag == null or count <= 0 or not _is_near(multiplayer.get_remote_sender_id(), place):
+ 		return
+@@ -310,7 +314,7 @@ func _ask_to_pick_up(number: int) -> void:
+ 		if left == 0:
+ 			_remove_dropped.rpc(number)
+ 		else:
+-			_show_dropped.rpc(number, thing.item, left, thing.global_position)
++			_show_dropped.rpc(number, thing.item, left, WorldOrigin.to_world(thing.global_position))
+ 	if left > 0:
+ 		_tell.rpc_id(peer_id, "Your backpack is full")
+ 
+@@ -348,7 +352,7 @@ func _ask_for_everything() -> void:
+ 		_receive_bags.rpc_id(peer_id, holder, _to_values(holder))
+ 	for number in _dropped:
+ 		var thing := _dropped[number]
+-		_show_dropped.rpc_id(peer_id, number, thing.item, thing.count, thing.global_position)
++		_show_dropped.rpc_id(peer_id, number, thing.item, thing.count, WorldOrigin.to_world(thing.global_position))
+ 
+ 
+ ## The bag a player may use now, or null.
+@@ -411,7 +415,7 @@ func _to_values(holder: String) -> Array:
+ 
+ 
+ func _lay_down(item: StringName, count: int, place: Vector3) -> void:
+-	_show_dropped.rpc(_next_number, item, count, place)
++	_show_dropped.rpc(_next_number, item, count, WorldOrigin.to_world(place))
+ 	_next_number += 1
+ 
+ 
+@@ -507,7 +511,7 @@ func _show_dropped(number: int, item: StringName, count: int, place: Vector3) ->
+ 		var thing := DroppedItem.new()
+ 		_dropped[number] = thing
+ 		add_child(thing)
+-		thing.global_position = place
++		thing.global_position = WorldOrigin.to_here(place)
+ 		thing.picked_up.connect(func() -> void: _ask_to_pick_up.rpc_id(1, number))
+ 	_dropped[number].show_item(item, count)
+ 
+diff --git a/modules/motorcycle/motorcycle.gd b/modules/motorcycle/motorcycle.gd
+index ed3d99b..c043a37 100644
+--- a/modules/motorcycle/motorcycle.gd
++++ b/modules/motorcycle/motorcycle.gd
+@@ -185,6 +185,7 @@ func _ready() -> void:
+ 	Events.riders_requested.connect(_announce_rider)
+ 	Events.player_left.connect(_on_player_left)
+ 	Events.rider_stood.connect(_on_rider_stood)
++	Events.world_moved.connect(_on_world_moved)
+ 	if get_tree().get_first_node_in_group(GROUP) == self:
+ 		TestMenu.add_button(self, "Motorcycle", "Bring a bike to me", _bring_nearest)
+ 		TestMenu.add_button(self, "Motorcycle", "Fill the tank", _fill_nearest.bind(1.0))
+@@ -192,6 +193,15 @@ func _ready() -> void:
+ 	_on_rider_changed(0)
+ 
+ 
++func _on_world_moved(by: Vector3) -> void:
++	position += by
++	net_position += by
++	_previous.origin += by
++	_last_safe.origin += by
++	_last_dry.origin += by
++	_visual.global_position += by
++
++
+ func is_ridden_by_me() -> bool:
+ 	return rider_id != 0 and rider_id == multiplayer.get_unique_id()
+ 
+@@ -347,7 +357,7 @@ func _unhandled_input(event: InputEvent) -> void:
+ 	if event.is_action_pressed("interact") and is_ridden_by_me():
+ 		if is_on_ground() and velocity.length() < GET_OFF_SPEED:
+ 			get_viewport().set_input_as_handled()
+-			_ask_to_get_off.rpc_id(1, net_position, net_pose, fuel)
++			_ask_to_get_off.rpc_id(1, WorldOrigin.to_world(net_position), net_pose, fuel)
+ 
+ 
+ ## Asks the host for the bike. rider_id changes when it says yes.
+@@ -368,7 +378,7 @@ func _ask_to_ride() -> void:
+ func _ask_to_get_off(last_position: Vector3, last_pose: Vector4, last_fuel: float) -> void:
+ 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != rider_id:
+ 		return
+-	net_position = last_position
++	net_position = WorldOrigin.to_here(last_position)
+ 	net_pose = last_pose
+ 	fuel = clampf(last_fuel, 0.0, data.tank_size)
+ 	rider_id = 0
+@@ -386,6 +396,7 @@ func _change_fuel(litres: float) -> void:
+ @rpc("any_peer", "call_local", "reliable")
+ func _ask_to_move(place: Transform3D) -> void:
+ 	if multiplayer.is_server() and rider_id == 0 and OS.is_debug_build():
++		place.origin = WorldOrigin.to_here(place.origin)
+ 		_set_place(place)
+ 
+ 
+@@ -393,7 +404,7 @@ func _share(delta: float) -> void:
+ 	_send_in -= delta
+ 	if _send_in <= 0.0:
+ 		_send_in = SEND_PARKED if rider_id == 0 else SEND_RIDDEN
+-		_receive_state.rpc(net_position, net_pose, net_velocity, net_wheels, fuel)
++		_receive_state.rpc(WorldOrigin.to_world(net_position), net_pose, net_velocity, net_wheels, fuel)
+ 
+ 
+ ## A message and not a MultiplayerSynchronizer, because the sender changes when someone
+@@ -405,7 +416,7 @@ func _receive_state(
+ 	var sender := rider_id if rider_id != 0 else 1
+ 	if multiplayer.get_remote_sender_id() != sender or _is_mine():
+ 		return
+-	net_position = place
++	net_position = WorldOrigin.to_here(place)
+ 	net_pose = pose
+ 	net_velocity = speed
+ 	net_wheels = wheels
+@@ -714,7 +725,7 @@ func _crash(speed: Vector3, impact: float) -> void:
+ 	lean = LYING_LEAN if lean >= 0.0 else -LYING_LEAN
+ 	_send()
+ 	Events.rider_thrown.emit(rider_id, throw, impact)
+-	_ask_to_get_off.rpc_id(1, net_position, net_pose, fuel)
++	_ask_to_get_off.rpc_id(1, WorldOrigin.to_world(net_position), net_pose, fuel)
+ 
+ 
+ func _come_back_when_lost(delta: float) -> void:
+@@ -826,7 +837,7 @@ func _bring_nearest() -> void:
+ 	var ground := _ground_at(spot, 3.0)
+ 	if not ground.is_empty():
+ 		spot = ground.position
+-	_nearest_of(bikes, eye)._ask_to_move.rpc_id(1, Transform3D(turn.rotated(Vector3.UP, PI / 2.0), spot))
++	_nearest_of(bikes, eye)._ask_to_move.rpc_id(1, Transform3D(turn.rotated(Vector3.UP, PI / 2.0), WorldOrigin.to_world(spot)))
+ 
+ 
+ ## Fills the tank of the nearest bike up to [param part], where 1 is full.
+diff --git a/modules/player/capsule_player.gd b/modules/player/capsule_player.gd
+index 98e983a..ffd5a61 100644
+--- a/modules/player/capsule_player.gd
++++ b/modules/player/capsule_player.gd
+@@ -69,6 +69,13 @@ var flying := false
+ 			is_standing = value
+ 			Events.rider_stood.emit(peer_id, value)
+ 
++## Where the player is in the world, which is what the others get.
++@export var world_position: Vector3:
++	get:
++		return WorldOrigin.to_world(position)
++	set(value):
++		position = WorldOrigin.to_here(value)
++
+ @export var stance := Stance.STAND:
+ 	set(value):
+ 		if value != stance:
+@@ -134,11 +141,21 @@ func _ready() -> void:
+ 	Events.ride_started.connect(_on_ride_started)
+ 	Events.ride_ended.connect(_on_ride_ended)
+ 	Events.rider_thrown.connect(_on_rider_thrown)
++	Events.world_moved.connect(_on_world_moved)
+ 	Events.riders_requested.emit()
+ 	if is_down:
+ 		_on_down_changed()
+ 
+ 
++func _on_world_moved(by: Vector3) -> void:
++	position += by
++	_last_position += by
++	_climb_from += by
++	_climb_to += by
++	_survivor.move_fall_by(by)
++	_pivot.move_by(by)
++
++
+ func _unhandled_input(event: InputEvent) -> void:
+ 	if _seat != null:
+ 		if event.is_action_pressed("stand_on_bike"):
+diff --git a/modules/player/capsule_player.tscn b/modules/player/capsule_player.tscn
+index e558a42..cc3aef7 100644
+--- a/modules/player/capsule_player.tscn
++++ b/modules/player/capsule_player.tscn
+@@ -14,7 +14,7 @@ height = 1.8
+ radius = 0.18
+ 
+ [sub_resource type="SceneReplicationConfig" id="replication"]
+-properties/0/path = NodePath(".:position")
++properties/0/path = NodePath(".:world_position")
+ properties/0/spawn = true
+ properties/0/replication_mode = 1
+ properties/1/path = NodePath(".:rotation")
+diff --git a/modules/player/player_camera.gd b/modules/player/player_camera.gd
+index 11860d6..c2ccab0 100644
+--- a/modules/player/player_camera.gd
++++ b/modules/player/player_camera.gd
+@@ -69,6 +69,13 @@ func watch_fall() -> void:
+ 	_last_position = _survivor.hips_transform().origin
+ 
+ 
++## When the whole world moves. On foot it hangs from the player, who moves already.
++func move_by(by: Vector3) -> void:
++	_last_position += by
++	if top_level:
++		position += by
++
++
+ func walk() -> void:
+ 	var pitch := global_rotation.x
+ 	_seat = null
+diff --git a/modules/player/survivor.gd b/modules/player/survivor.gd
+index 7f7abe8..98e207d 100644
+--- a/modules/player/survivor.gd
++++ b/modules/player/survivor.gd
+@@ -247,6 +247,12 @@ func fall(speed: Vector3) -> void:
+ 	_bodies["Hips"].angular_velocity = spin * 0.6
+ 
+ 
++## When the whole world moves. The falling bodies do not hang from the player.
++func move_fall_by(by: Vector3) -> void:
++	for body: RigidBody3D in _bodies.values():
++		body.position += by
++
++
+ func is_falling() -> bool:
+ 	return not _bodies.is_empty()
+ 
+diff --git a/modules/world/grass/grass.gd b/modules/world/grass/grass.gd
+index 7455e0d..57b3140 100644
+--- a/modules/world/grass/grass.gd
++++ b/modules/world/grass/grass.gd
+@@ -44,6 +44,9 @@ const GROUND: PackedVector3Array = [
+ ]
+ 
+ @export var terrain: Terrain3D
++## Returns the pictures of the ground on the graphics card, when they are not the ones of
++## Terrain3D itself: { "map", "heights", "control", "colour" }.
++var card_maps := Callable()
+ 
+ var _emitters: Array[GPUParticles3D] = []
+ ## Which square of the world each emitter covers.
+@@ -110,6 +113,11 @@ func keep_out(floors: Array[Dictionary]) -> void:
+ 		material.set_shader_parameter("floor_count", mini(floors.size(), 16))
+ 
+ 
++## Lets all grass grow again, because the ground below it changed.
++func grow_again() -> void:
++	_squares.fill(Vector2i.MAX)
++
++
+ ## Makes the grass lie down where [param picture] is white. [param area] is the middle of
+ ## the picture in the world, x and z, and then its width in metres.
+ func press_down(picture: Texture2D, area: Vector3) -> void:
+@@ -154,6 +162,13 @@ func _update_maps(rid: RID) -> void:
+ 	RenderingServer.material_set_param(rid, "_vertex_density", 1.0 / terrain.vertex_spacing)
+ 	RenderingServer.material_set_param(rid, "_region_size", float(terrain.region_size))
+ 	RenderingServer.material_set_param(rid, "_region_texel_size", 1.0 / terrain.region_size)
++	if card_maps.is_valid():
++		var maps: Dictionary = card_maps.call()
++		RenderingServer.material_set_param(rid, "_region_map", maps["map"])
++		RenderingServer.material_set_param(rid, "_height_maps", maps["heights"])
++		RenderingServer.material_set_param(rid, "_control_maps", maps["control"])
++		RenderingServer.material_set_param(rid, "_color_maps", maps["colour"])
++		return
+ 	RenderingServer.material_set_param(rid, "_region_map", terrain.data.get_region_map())
+ 	RenderingServer.material_set_param(rid, "_height_maps", terrain.data.get_height_maps_rid())
+ 	RenderingServer.material_set_param(rid, "_control_maps", terrain.data.get_control_maps_rid())
+diff --git a/modules/world/world.gd b/modules/world/world.gd
+index 8035c99..17633e5 100644
+--- a/modules/world/world.gd
++++ b/modules/world/world.gd
+@@ -9,7 +9,7 @@ const SEA_LEVEL := 0.0
+ ## Follows the camera, whichever one is in use. The terrain draws its finest detail here.
+ var _focus := Marker3D.new()
+ 
+-@onready var terrain: Terrain3D = $Terrain
++@onready var terrain: Terrain3D = get_node_or_null("Terrain")
+ 
+ 
+ func _enter_tree() -> void:

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/cactus_0.res" id="1_0jxhp"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_6igj6"]
+[ext_resource type="Texture2D" path="res://modules/art/foliage/far_trees.png" id="3_pas1u"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/cactus_1.res" id="4_2x348"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_mp2ym"]
+height = 4.4
+radius = 0.42
+
+[resource]
+script = ExtResource("2_6igj6")
+near_model = ExtResource("1_0jxhp")
+simple_model = ExtResource("4_2x348")
+sheet = ExtResource("3_pas1u")
+picture = 7
+picture_width = 5.0
+shape = SubResource("CylinderShape3D_mp2ym")
+shape_up = 2.2

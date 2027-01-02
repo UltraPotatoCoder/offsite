@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FoliageKind" format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/reeds_0.res" id="1_7ah1c"]
+[ext_resource type="Script" path="res://modules/foliage/foliage_kind.gd" id="2_78dw0"]
+[ext_resource type="ArrayMesh" path="res://modules/art/foliage/reeds_1.res" id="3_eir2a"]
+
+[resource]
+script = ExtResource("2_78dw0")
+near_model = ExtResource("1_7ah1c")
+simple_model = ExtResource("3_eir2a")
+grow_in = 0.35
