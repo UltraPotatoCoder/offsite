@@ -52,7 +52,7 @@ func _ready() -> void:
 	var bags: BikeBags = BIKE_BAGS.instantiate()
 	_bike.attach(bags)
 	_inventories.player_of = _player_of
-	_inventories.add_bike(_bike.name, bags)
+	_inventories.add_bike(_bike.name, bags, _bike.add_fuel)
 	_inventories.days_passed = func() -> float: return _climate.days
 	for container: LootContainer in get_tree().get_nodes_in_group(LootContainer.GROUP):
 		_inventories.add_storage(str(_places.get_path_to(container)), container.handle, container.bag, container.loot.roll)

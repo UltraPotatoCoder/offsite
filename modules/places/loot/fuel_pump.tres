@@ -3,14 +3,14 @@
 [ext_resource type="Script" path="res://modules/places/loot_list.gd" id="1"]
 [ext_resource type="Script" path="res://modules/places/loot_find.gd" id="2"]
 
-[sub_resource type="Resource" id="fuel_can"]
+[sub_resource type="Resource" id="fuel"]
 script = ExtResource("2")
-item = &"fuel_can"
+item = &"fuel"
 chance = 1.0
-most = 1
+most = 5
 
 [resource]
 script = ExtResource("1")
 fewest = 0
 most = 2
-finds = Array[ExtResource("2")]([SubResource("fuel_can")])
+finds = Array[ExtResource("2")]([SubResource("fuel")])

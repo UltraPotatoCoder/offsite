@@ -15,6 +15,7 @@ signal changed(holder: String)
 ## A short message for the player on this PC.
 signal told(text: String)
 
+const FUEL := &"fuel"
 const BACKPACK := preload("res://modules/inventory/bags/small_backpack.tres")
 ## How far away somebody can still take or put down an item, in metres.
 const REACH := 4.0
@@ -39,6 +40,8 @@ var _places: Dictionary[String, Node3D] = {}
 ## Each storage is { "kind": BagData, "roll": Callable, "opened": float }. On the host,
 ## "opened" is the day somebody last looked inside. It only has bags once it was opened.
 var _storages: Dictionary[String, Dictionary] = {}
+## Puts litres in the tank of each bike, and returns how many went in.
+var _tanks: Dictionary[String, Callable] = {}
 var _since_refill_check := 0.0
 var _dropped: Dictionary[int, DroppedItem] = {}
 var _next_number := 1
@@ -76,9 +79,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_screen.open(_riding)
 
 
-## Call it on every PC, with the same name on each.
-func add_bike(bike_name: String, bags: BikeBags) -> void:
+## Call it on every PC, with the same name on each. [param fill_tank] takes litres and returns
+## how many went in.
+func add_bike(bike_name: String, bags: BikeBags, fill_tank: Callable) -> void:
 	var holder := "bike_" + bike_name
+	_tanks[holder] = fill_tank
 	_places[holder] = bags
 	bags.opened.connect(func() -> void: _screen.open(holder))
 	if multiplayer.is_server():
@@ -145,6 +150,15 @@ func move(holder: String, at: Vector2i, item: StringName, count: int, to_holder:
 ## Moves a whole slot to wherever there is room.
 func send(holder: String, at: Vector2i, item: StringName, to_holder: String) -> void:
 	_ask_to_send.rpc_id(1, holder, at, item, to_holder)
+
+
+func has_tank(holder: String) -> bool:
+	return _tanks.has(holder)
+
+
+## Fills up a bike with the fuel in its bags and in the player's backpack.
+func fill_tank(holder: String) -> void:
+	_ask_to_fill_tank.rpc_id(1, holder)
 
 
 ## Takes everything that fits in the backpack.
@@ -222,6 +236,34 @@ func _ask_to_take_all(holder: String) -> void:
 	_share(mine)
 	if total_left > 0:
 		_tell.rpc_id(peer_id, "Your backpack is full")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_fill_tank(holder: String) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	var mine := _holder_of(peer_id)
+	if not multiplayer.is_server() or not _tanks.has(holder) or not _bags.has(mine) or not can_reach(peer_id, holder):
+		return
+	var litres := 0
+	for bag: Bag in bags_of(holder) + bags_of(mine):
+		for slot in bag.items.size():
+			litres += bag.counts[slot] if bag.items[slot] == FUEL else 0
+	if litres == 0:
+		_tell.rpc_id(peer_id, "You have no fuel. Look in fuel pumps")
+		return
+	# Only whole litres, because that is how they are counted in the bags.
+	var went_in: float = _tanks[holder].call(float(litres))
+	var used := floori(went_in + 0.001)
+	_tanks[holder].call(used - went_in)
+	_tell.rpc_id(peer_id, "The tank is full" if used == 0 else "%d l of fuel added" % used)
+	for bag: Bag in bags_of(holder) + bags_of(mine):
+		for slot in bag.items.size():
+			if used > 0 and bag.items[slot] == FUEL:
+				var from_here := mini(used, bag.counts[slot])
+				bag.take(slot, from_here)
+				used -= from_here
+	_share(holder)
+	_share(mine)
 
 
 ## The first one who looks inside decides what was in there.

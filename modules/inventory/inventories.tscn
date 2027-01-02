@@ -83,6 +83,12 @@ layout_mode = 2
 focus_mode = 0
 text = "Take everything"
 
+[node name="FillTank" type="Button" parent="Screen/Window/Center/Columns/TheirPanel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Fill the tank"
+
 [node name="Hint" type="Label" parent="Screen/Window"]
 layout_mode = 1
 anchors_preset = 12

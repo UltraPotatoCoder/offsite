@@ -28,6 +28,7 @@ func _ready() -> void:
 	_window.hide()
 	_message.hide()
 	%TakeAll.pressed.connect(func() -> void: _inventories.take_all(_other))
+	%FillTank.pressed.connect(func() -> void: _inventories.fill_tank(_other))
 	# Letting go outside the bags drops it on the ground.
 	$Window/Background.set_drag_forwarding(Callable(),
 			func(_at: Vector2, what: Variant) -> bool: return what is Dictionary and what.has("holder"),
@@ -92,6 +93,7 @@ func _build() -> void:
 	_add_bags(_theirs, _other)
 	%TheirPanel.visible = not _other.is_empty()
 	%TakeAll.visible = _inventories.is_take_only(_other)
+	%FillTank.visible = _inventories.has_tank(_other)
 	_refresh()
 
 

@@ -57,14 +57,14 @@ item = &"knife"
 chance = 1.0
 most = 1
 
-[sub_resource type="Resource" id="fuel_can"]
+[sub_resource type="Resource" id="fuel"]
 script = ExtResource("2")
-item = &"fuel_can"
+item = &"fuel"
 chance = 0.7
-most = 1
+most = 3
 
 [resource]
 script = ExtResource("1")
 fewest = 2
 most = 4
-finds = Array[ExtResource("2")]([SubResource("scrap_metal"), SubResource("nails"), SubResource("wrench"), SubResource("duct_tape"), SubResource("engine_oil"), SubResource("rubber"), SubResource("tyre_patch"), SubResource("rope"), SubResource("knife"), SubResource("fuel_can")])
+finds = Array[ExtResource("2")]([SubResource("scrap_metal"), SubResource("nails"), SubResource("wrench"), SubResource("duct_tape"), SubResource("engine_oil"), SubResource("rubber"), SubResource("tyre_patch"), SubResource("rope"), SubResource("knife"), SubResource("fuel")])
