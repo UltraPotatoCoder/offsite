@@ -27,9 +27,11 @@ var ground_height := Callable()
 ## Who the player on this PC is, always the same for the same person. Empty takes the id that
 ## belongs to this PC, so two windows on one PC count as one rider.
 var rider_id := ""
-## What the boards call the player on this PC. Empty takes the name of their Windows account,
-## until Step 16 can use the Steam name.
+## What the boards call the player on this PC. They choose it at any board, and it is kept in
+## [member name_file]. Empty takes the name of their Windows account, until Step 16 can use
+## the Steam name.
 var rider_name := ""
+var name_file := "user://rider_name.txt"
 
 ## Everything about each track, by its name.
 var _tracks: Dictionary[String, Track] = {}
@@ -42,6 +44,7 @@ var _seat: Node3D
 var _off_bike := 0.0
 
 @onready var _display: LapDisplay = $LapDisplay
+@onready var _name_screen: NameScreen = $NameScreen
 
 
 class Track:
@@ -59,6 +62,9 @@ func _ready() -> void:
 	Events.ride_started.connect(_on_ride_started)
 	Events.ride_ended.connect(_on_ride_ended)
 	Events.player_joined.connect(_on_player_joined)
+	if FileAccess.file_exists(name_file):
+		rider_name = FileAccess.get_file_as_string(name_file).strip_edges()
+	_name_screen.chosen.connect(_choose_name)
 	SaveGame.register_section(&"races", _to_values, _from_values)
 	TestMenu.add_button(self, "Races", "Clear all lap times", func() -> void: _ask_to_clear.rpc_id(1))
 	TestMenu.add_button(self, "Races", "Add a made-up time", func() -> void: _ask_to_make_up.rpc_id(1))
@@ -100,6 +106,7 @@ func add_track(track_name: String, points: PackedVector3Array, half_width: float
 			Vector3(-half_width - BOARD_BESIDE, 0.0, -BOARD_PAST))
 	track.board.position.y = _ground(track.board.position)
 	track.board.show_title(track_name)
+	track.board.handle.used.connect(func(_peer_id: int) -> void: _name_screen.open(TimeBoard.as_name(_my_name())))
 	add_child(track.board)
 	_refresh(track_name)
 
@@ -199,6 +206,21 @@ func _my_name() -> String:
 	if not rider_name.is_empty():
 		return rider_name
 	return OS.get_environment("USERNAME" if OS.has_feature("windows") else "USER")
+
+
+## An empty name goes back to the one of the account.
+func _choose_name(text: String) -> void:
+	rider_name = TimeBoard.as_name(text)
+	var file := FileAccess.open(name_file, FileAccess.WRITE)
+	if file != null:
+		file.store_string(rider_name)
+	_report_name.rpc_id(1, _my_id(), _my_name())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _report_name(id: String, called: String) -> void:
+	if multiplayer.is_server():
+		_set_name(id, TimeBoard.as_name(called))
 
 
 ## Riders without a name get a number.

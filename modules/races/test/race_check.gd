@@ -141,9 +141,27 @@ func _run() -> void:
 		return
 	if _expected == 1:
 		_check_keeping()
+		_check_name()
 	print("race board: ", _shown())
 	await get_tree().create_timer(5.0).timeout
 	_finish("")
+
+
+## The player types another name at the board. It has to change there, and stay.
+func _check_name() -> void:
+	_races.name_file = "user://race_check_name.txt"
+	_races._tracks["Sandbox"].board.handle.used.emit(1)
+	var screen: NameScreen = _races.get_node("NameScreen")
+	_expect(screen.visible, "the name screen does not open")
+	(screen.get_node("Window/Lines/Name") as LineEdit).text_submitted.emit("flows")
+	_expect(not screen.visible, "the name screen does not close")
+	_expect(_races._tracks["Sandbox"].board.rows[0]["name"] == "FLOWS", "a chosen name is not on the board")
+	var again: RaceTracks = load("res://modules/races/race_tracks.tscn").instantiate()
+	again.name_file = _races.name_file
+	_races.add_child(again)
+	_expect(again.rider_name == "FLOWS", "a chosen name is not kept")
+	again.free()
+	DirAccess.remove_absolute(_races.name_file)
 
 
 ## What the host keeps: only better times, nothing impossible, and the same after loading.

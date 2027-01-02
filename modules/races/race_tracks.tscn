@@ -2,8 +2,11 @@
 
 [ext_resource type="Script" path="res://modules/races/race_tracks.gd" id="1"]
 [ext_resource type="PackedScene" path="res://modules/races/lap_display.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://modules/races/name_screen.tscn" id="3"]
 
 [node name="RaceTracks" type="Node3D"]
 script = ExtResource("1")
 
 [node name="LapDisplay" parent="." instance=ExtResource("2")]
+
+[node name="NameScreen" parent="." instance=ExtResource("3")]

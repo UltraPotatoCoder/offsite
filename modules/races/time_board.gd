@@ -24,12 +24,17 @@ const PLAIN: Dictionary[String, String] = {
 }
 const SEEN_FROM := 180.0
 
+## Where you can stand to change your name.
+const REACH := Vector3(6.0, 2.0, 3.0)
+
 const TITLE := Color("f1e9d8")
 const BEST := Color("fff3c4")
 const LIT := Color("ffb02e")
 ## A row that is still free.
 const UNLIT := Color("5c4220")
 
+## To change your name with E.
+var handle := Interactable.new()
 ## What it shows now.
 var rows: Array[Dictionary] = []
 
@@ -38,6 +43,14 @@ var _title := _add_layer(false)
 
 
 func _init() -> void:
+	handle.text = "Change your name"
+	handle.prompt_position = Vector3(0.0, 0.0, 0.0)
+	handle.position = Vector3(0.0, 1.1, REACH.z / 2.0)
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = REACH
+	handle.add_child(shape)
+	add_child(handle)
 	show_rows([])
 
 
