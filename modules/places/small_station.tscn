@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://modules/places/kit/built/small_station.tscn" id="1"]
+[ext_resource type="Script" path="res://modules/places/bare_ground.gd" id="2"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/fuel_pump.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/shelf.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/counter.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/crate.tscn" id="6"]
+[ext_resource type="Resource" path="res://modules/places/loot/workshop.tres" id="7"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/cupboard.tscn" id="8"]
+
+[node name="SmallStation" type="Node3D"]
+
+[node name="Building" parent="." instance=ExtResource("1")]
+
+[node name="FuelPump1" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -1.15, 0.2, 2.6)
+
+[node name="FuelPump2" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.15, 0.2, 2.6)
+
+[node name="Shelf1" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3.2, 0.2, -5.2)
+
+[node name="Shelf2" parent="." instance=ExtResource("4")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -3.2, 0.2, -5.68)
+
+[node name="Counter1" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.9, 0.2, -5.9)
+
+[node name="Crate1" parent="." instance=ExtResource("6")]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -4.3, 0.2, -8.3)
+loot = ExtResource("7")
+
+[node name="Cupboard1" parent="." instance=ExtResource("8")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.55, 0.2, -6.6)
+
+[node name="BareGround" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)
+script = ExtResource("2")
+size = Vector2(20, 19)
