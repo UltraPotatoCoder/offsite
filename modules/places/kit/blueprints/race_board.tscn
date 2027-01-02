@@ -32,11 +32,6 @@ script = ExtResource("2")
 part = "tyres"
 variant = 1
 
-[node name="Bench1" type="Node3D" parent="Things"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -1.2, 0, 2.2)
-script = ExtResource("2")
-part = "bench"
-
 [node name="Flagpole1" type="Node3D" parent="Things"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3.9, 0, -0.4)
 script = ExtResource("2")

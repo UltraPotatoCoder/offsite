@@ -27,7 +27,7 @@ func _ready() -> void:
 	CapsulePlayer.water_height = Motorcycle.water_height
 	_check_clock()
 	_races.ground_height = func(place: Vector3) -> float: return Practice.height_at(place.x, place.z)
-	_races.add_track("Practice", Practice.points(), Practice.HALF_WIDTH)
+	_races.add_track("Sandbox", Practice.points(), Practice.HALF_WIDTH)
 	$PlayerSpawner.spawn_function = _create_player
 	Events.session_started.connect(func(is_host: bool) -> void: if is_host: _add_player(1))
 	Events.player_joined.connect(_add_player)
@@ -55,6 +55,7 @@ func _check_clock() -> void:
 	back.reverse()
 	_expect(LapClock.Result.FINISHED not in _ridden(back, 10.0, 60.0, points)[0], "riding the wrong way counts")
 	_expect(LapClock.as_text(83.456) == "1:23.46" and LapClock.as_text(59.999) == "1:00.00", "times are written wrong")
+	_expect(TimeBoard.as_name(" João_d'Ávila 日本 ") == "JOAO DAVILA" and TimeBoard.as_name("日本") == "", "names are written wrong")
 
 
 ## Follows a line from 10 m before its start to 10 m past it. Returns what the clock said, the
@@ -93,6 +94,7 @@ func _run() -> void:
 	var me := multiplayer.get_unique_id()
 	# These copies all run on one PC, but are different riders.
 	_races.rider_id = str(me)
+	_races.rider_name = "Zoë %d" % me
 	if _late and not await _until(func() -> bool: return _shown().size() >= 1):
 		_finish("joined late and did not get the board")
 		return
@@ -104,7 +106,7 @@ func _run() -> void:
 	bike.set_physics_process(false)
 	var line := Practice.points()
 	var at := line.size() - 8
-	var clock: LapClock = _races._tracks["Practice"].clock
+	var clock: LapClock = _races._tracks["Sandbox"].clock
 	var deadline := Time.get_ticks_msec() + int(WAIT_SECONDS * 1000.0)
 	while clock.last_lap == 0.0 and Time.get_ticks_msec() < deadline and bike.is_ridden_by_me():
 		await get_tree().physics_frame
@@ -128,6 +130,10 @@ func _run() -> void:
 	if not _shown().any(func(seconds: float) -> bool: return is_equal_approx(seconds, clock.last_lap)):
 		_finish("its own time is not on the board")
 		return
+	var names := _races._tracks["Sandbox"].board.rows.map(func(row: Dictionary) -> String: return row["name"])
+	if "ZOE %d" % me not in names and ("ZOE %d" % me).left(TimeBoard.NAME_LETTERS) not in names:
+		_finish("its own name is not on the board: %s" % [names])
+		return
 	var sorted := _shown()
 	sorted.sort()
 	if sorted != _shown():
@@ -143,12 +149,12 @@ func _run() -> void:
 ## What the host keeps: only better times, nothing impossible, and the same after loading.
 func _check_keeping() -> void:
 	var best := _shown()[0]
-	_races._report_lap("Practice", 2.0, _races._my_id())
+	_races._report_lap("Sandbox", 2.0, _races._my_id(), "x")
 	_expect(_shown() == [best], "an impossible time counts")
 	for id in ["b", "c", "d", "e"]:
-		_races._keep("Practice", best + 10.0, id)
-	_races._keep("Practice", best + 5.0, "e")
-	_races._keep("Practice", best + 20.0, "e")
+		_races._keep("Sandbox", best + 10.0, id)
+	_races._keep("Sandbox", best + 5.0, "e")
+	_races._keep("Sandbox", best + 20.0, "e")
 	_expect(_shown() == [best, best + 5.0, best + 10.0, best + 10.0], "the board keeps the wrong times: %s" % [_shown()])
 	const SLOT := "race_check"
 	SaveGame.save(SLOT)
@@ -156,6 +162,7 @@ func _check_keeping() -> void:
 	_expect(_shown().is_empty(), "the board was not cleared")
 	SaveGame.load_slot(SLOT)
 	var loaded := _shown()
+	_expect(_races._tracks["Sandbox"].board.rows[0]["name"] == "ZOE 1", "names are lost in a save")
 	_expect(loaded.size() == 4 and is_equal_approx(loaded[0], best) and is_equal_approx(loaded[1], best + 5.0),
 			"times are lost in a save: %s" % [loaded])
 	DirAccess.remove_absolute(SaveGame.path_for(SLOT))
@@ -163,7 +170,7 @@ func _check_keeping() -> void:
 
 func _shown() -> Array[float]:
 	var found: Array[float] = []
-	for row in _races._tracks["Practice"].board.rows:
+	for row in _races._tracks["Sandbox"].board.rows:
 		found.append(row["seconds"])
 	return found
 

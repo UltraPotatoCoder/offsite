@@ -36,7 +36,7 @@ Your PC times your own laps, because it also moves your bike. The host keeps the
 
 The times are in a `races` section of `SaveGame`, so they are saved with the world as soon as Step 5 is in the game. Riders are then known by `SaveGame.my_id()`. Until then the times are gone when the host stops.
 
-Players have no names yet, so the board says RIDER 1, RIDER 2 and so on. `_name_of` in `race_tracks.gd` is the place for real names.
+Each PC sends its player's name with a lap: the name of their Windows account, or `rider_name` if the level sets it. Step 16 can put the Steam name there. Somebody without a usable name is RIDER 1, RIDER 2 and so on.
 
 ## The models
 

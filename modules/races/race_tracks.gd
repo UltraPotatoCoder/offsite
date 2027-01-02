@@ -27,11 +27,16 @@ var ground_height := Callable()
 ## Who the player on this PC is, always the same for the same person. Empty takes the id that
 ## belongs to this PC, so two windows on one PC count as one rider.
 var rider_id := ""
+## What the boards call the player on this PC. Empty takes the name of their Windows account,
+## until Step 16 can use the Steam name.
+var rider_name := ""
 
 ## Everything about each track, by its name.
 var _tracks: Dictionary[String, Track] = {}
 ## The number each rider has on the boards, by their id. Only the host knows the ids.
 var _numbers: Dictionary[String, int] = {}
+## The name of each rider, by their id. Only on the host.
+var _names: Dictionary[String, String] = {}
 ## Where the player on this PC sits, or null when they are not riding.
 var _seat: Node3D
 var _off_bike := 0.0
@@ -114,7 +119,7 @@ func _process(delta: float) -> void:
 			match clock.move(_seat.global_position, delta):
 				LapClock.Result.FINISHED:
 					_display.show_result("%s  Lap done" % LapClock.as_text(clock.last_lap))
-					_report_lap.rpc_id(1, track_name, clock.last_lap, _my_id())
+					_report_lap.rpc_id(1, track_name, clock.last_lap, _my_id(), _my_name())
 				LapClock.Result.CUT:
 					_display.show_result("Lap not counted: you missed a part of the track")
 				LapClock.Result.STOPPED:
@@ -190,13 +195,19 @@ func _my_id() -> String:
 	return str(multiplayer.get_unique_id())
 
 
-## Players have no names yet. When they do, this is the place to use them.
+func _my_name() -> String:
+	if not rider_name.is_empty():
+		return rider_name
+	return OS.get_environment("USERNAME" if OS.has_feature("windows") else "USER")
+
+
+## Riders without a name get a number.
 func _name_of(id: String) -> String:
-	return "RIDER %d" % _numbers[id]
+	return _names.get(id, "RIDER %d" % _numbers[id])
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _report_lap(track_name: String, seconds: float, id: String) -> void:
+func _report_lap(track_name: String, seconds: float, id: String, called: String) -> void:
 	if not multiplayer.is_server() or not _tracks.has(track_name):
 		return
 	var track := _tracks[track_name]
@@ -204,6 +215,7 @@ func _report_lap(track_name: String, seconds: float, id: String) -> void:
 		return
 	var before: float = track.times.get(id, 0.0)
 	_keep(track_name, seconds, id)
+	_set_name(id, TimeBoard.as_name(called))
 	var is_fastest: bool = track.times.values().min() == seconds
 	_receive_result.rpc_id(multiplayer.get_remote_sender_id(), seconds, before, is_fastest)
 
@@ -215,6 +227,16 @@ func _keep(track_name: String, seconds: float, id: String) -> void:
 	if seconds < times.get(id, INF):
 		times[id] = seconds
 		_refresh(track_name)
+
+
+## A new name goes on every board where the rider has a time.
+func _set_name(id: String, called: String) -> void:
+	if called.is_empty() or _names.get(id, "") == called:
+		return
+	_names[id] = called
+	for track_name in _tracks:
+		if _tracks[track_name].times.has(id):
+			_refresh(track_name)
 
 
 ## Shows the board here, and sends it to one player, or to everybody with 0.
@@ -285,11 +307,12 @@ func _to_values() -> Dictionary:
 	var times := {}
 	for track_name in _tracks:
 		times[track_name] = _tracks[track_name].times
-	return { "numbers": _numbers, "times": times }
+	return { "numbers": _numbers, "names": _names, "times": times }
 
 
 func _from_values(values: Dictionary) -> void:
 	_numbers.assign(values.get("numbers", {}))
+	_names.assign(values.get("names", {}))
 	var times: Dictionary = values.get("times", {})
 	for track_name in _tracks:
 		_tracks[track_name].times.assign(times.get(track_name, {}))

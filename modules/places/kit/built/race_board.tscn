@@ -20,53 +20,46 @@ size = Vector3(3.2, 1, 1.04)
 height = 0.705
 radius = 0.35
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_w1hch"]
-size = Vector3(1.8, 0.45, 0.5)
-
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_wraj4"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_w1hch"]
 height = 7.5
 radius = 0.1
 
-[node name="RaceBoard" type="StaticBody3D" unique_id=2087522635]
+[node name="RaceBoard" type="StaticBody3D" unique_id=1481391778]
 
-[node name="Near" type="MeshInstance3D" parent="." unique_id=124839362]
+[node name="Near" type="MeshInstance3D" parent="." unique_id=992766211]
 visibility_range_end = 150.0
 mesh = ExtResource("1_r0xuq")
 
-[node name="Small" type="MeshInstance3D" parent="." unique_id=894260867]
+[node name="Small" type="MeshInstance3D" parent="." unique_id=1328366670]
 cast_shadow = 0
 visibility_range_end = 60.0
 mesh = ExtResource("2_86hle")
 
-[node name="Far" type="MeshInstance3D" parent="." unique_id=2065004469]
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1203585343]
 visibility_range_begin = 150.0
 visibility_range_end = 2500.0
 mesh = ExtResource("3_le4qm")
 
-[node name="Solid1" type="CollisionShape3D" parent="." unique_id=1790752335]
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=2085561726]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.16, -0.3, -0.25)
 shape = SubResource("BoxShape3D_g2yfy")
 
-[node name="Solid2" type="CollisionShape3D" parent="." unique_id=1104055214]
+[node name="Solid2" type="CollisionShape3D" parent="." unique_id=287657332]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.16, -0.3, -0.25)
 shape = SubResource("BoxShape3D_eikpp")
 
-[node name="Solid3" type="CollisionShape3D" parent="." unique_id=911198538]
+[node name="Solid3" type="CollisionShape3D" parent="." unique_id=1368474952]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2749999, 0)
 shape = SubResource("BoxShape3D_n2l30")
 
-[node name="Solid4" type="CollisionShape3D" parent="." unique_id=543890929]
+[node name="Solid4" type="CollisionShape3D" parent="." unique_id=1316927200]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.7, -0.25)
 shape = SubResource("BoxShape3D_qslip")
 
-[node name="Solid5" type="CollisionShape3D" parent="." unique_id=1785722239]
+[node name="Solid5" type="CollisionShape3D" parent="." unique_id=68143671]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.30249998, 0.2)
 shape = SubResource("CylinderShape3D_sa3js")
 
-[node name="Solid6" type="CollisionShape3D" parent="." unique_id=957148559]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.2, 0.225, 2.2)
-shape = SubResource("BoxShape3D_w1hch")
-
-[node name="Solid7" type="CollisionShape3D" parent="." unique_id=1021415581]
+[node name="Solid6" type="CollisionShape3D" parent="." unique_id=237333412]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 3.75, -0.4)
-shape = SubResource("CylinderShape3D_wraj4")
+shape = SubResource("CylinderShape3D_w1hch")

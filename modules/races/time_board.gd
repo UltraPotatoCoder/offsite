@@ -15,6 +15,13 @@ const FIRST_ROW := 3.5
 const ROW_STEP := 0.58
 const ROW_HEIGHT := 0.36
 const NAME_AT := 0.62
+## The room for a name, in metres, and its most letters.
+const NAME_WIDTH := 2.75
+const NAME_LETTERS := 12
+## The board only has plain letters.
+const PLAIN: Dictionary[String, String] = {
+	"ÀÁÂÃÄÅ": "A", "ÈÉÊË": "E", "ÌÍÎÏ": "I", "ÒÓÔÕÖØ": "O", "ÙÚÛÜ": "U", "Ç": "C", "Ñ": "N", "Ý": "Y", "_": " ",
+}
 const SEEN_FROM := 180.0
 
 const TITLE := Color("f1e9d8")
@@ -32,6 +39,18 @@ var _title := _add_layer(false)
 
 func _init() -> void:
 	show_rows([])
+
+
+## Turns any name into one that the board can write. Empty when nothing of it is left.
+static func as_name(text: String) -> String:
+	var found := ""
+	for letter in text.left(NAME_LETTERS * 4).to_upper():
+		for accented in PLAIN:
+			if letter in accented:
+				letter = PLAIN[accented]
+		if letter == " " or Letters.STROKES.has(letter):
+			found += letter
+	return found.strip_edges().left(NAME_LETTERS).strip_edges()
 
 
 func show_title(text: String) -> void:
@@ -53,7 +72,7 @@ func show_rows(new_rows: Array[Dictionary]) -> void:
 		var time := LapClock.as_text(rows[i]["seconds"]) if is_taken else "-:--.--"
 		var y := FIRST_ROW - i * ROW_STEP
 		_write(surface, str(i + 1), -WIDTH / 2.0 + 0.1, y, unit, colour)
-		_write(surface, rider, -WIDTH / 2.0 + NAME_AT, y, unit, colour)
+		_write(surface, rider, -WIDTH / 2.0 + NAME_AT, y, minf(unit, NAME_WIDTH / _units(rider)), colour)
 		_write(surface, time, WIDTH / 2.0 - _units(time) * unit, y, unit, colour)
 	_screen.mesh = surface.commit()
 

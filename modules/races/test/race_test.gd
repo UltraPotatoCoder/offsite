@@ -9,7 +9,7 @@ const Practice := preload("res://modules/races/test/practice_track.gd")
 
 func _ready() -> void:
 	_races.ground_height = func(place: Vector3) -> float: return Practice.height_at(place.x, place.z)
-	_races.add_track("Practice", Practice.points(), Practice.HALF_WIDTH)
+	_races.add_track("Sandbox", Practice.points(), Practice.HALF_WIDTH)
 	Motorcycle.water_height = func(_place: Vector3) -> float: return -INF
 	CapsulePlayer.water_height = Motorcycle.water_height
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
