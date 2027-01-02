@@ -1,6 +1,6 @@
 extends RefCounted
 ## The dirt bike tracks. Each is a loop of straights and corners, one after the other, from
-## the start line on. The lengths have to add up so that the end meets the start.
+## a point 16 m before the start line on. The lengths have to add up so that the end meets the start.
 ##
 ## Jumps stand on a straight, "at" metres from its start. A TABLE can be ridden over slowly,
 ## a GAP has a hole between its "up" and its "down", and ROLLERS are a row of round bumps.
