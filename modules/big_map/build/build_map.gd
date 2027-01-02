@@ -6,8 +6,9 @@ extends SceneTree
 ##
 ## Add "-- --draft" for a quick look that saves nothing, and "--preview=<file.png>" for a
 ## picture of the map from above. "--dump=<folder>" writes the heights and the paths as
-## plain files for other tools. "--only=8,14" builds one square in full detail after a quick
-## draft of the rest, and saves it. "--painting=<file.json>" uses another painting.
+## plain files for other tools. "--only=8,14" or "--only=7,13,10,15" builds one
+## square, or all from the first to the second, in full detail after a quick draft of the
+## rest, and saves them. "--painting=<file.json>" uses another painting.
 
 const Layout := preload("res://modules/big_map/build/layout.gd")
 const Router := preload("res://modules/big_map/build/road_router.gd")
@@ -90,7 +91,7 @@ func _build() -> void:
 	var draft := false
 	var preview := ""
 	var dump := ""
-	var only := Vector2i(-1, -1)
+	var only := Rect2i()
 	var painting := HERE + "painting.json"
 	for argument in OS.get_cmdline_user_args():
 		if argument == "--draft":
@@ -101,7 +102,9 @@ func _build() -> void:
 			dump = argument.get_slice("=", 1)
 		elif argument.begins_with("--only="):
 			var place := argument.get_slice("=", 1).split_floats(",")
-			only = Vector2i(int(place[0]), int(place[1]))
+			only = Rect2i(int(place[0]), int(place[1]), 1, 1)
+			if place.size() > 3:
+				only = only.expand(Vector2i(int(place[2]) + 1, int(place[3]) + 1))
 			draft = true
 		elif argument.begins_with("--painting="):
 			painting = argument.get_slice("=", 1)
@@ -128,11 +131,13 @@ func _build() -> void:
 	_trace_roads()
 	_level_yards()
 	_say("%d roads" % _roads.size())
-	if only.x >= 0:
-		_has_land = { only: true }
+	if only.has_area():
+		for region: Vector2i in _has_land.keys():
+			if not only.has_point(region):
+				_has_land.erase(region)
 		draft = false
 	await _build_regions(draft, preview)
-	if not draft and only.x < 0:
+	if not draft:
 		var paths := MapPaths.new()
 		paths.rivers = _rivers
 		paths.roads = _roads

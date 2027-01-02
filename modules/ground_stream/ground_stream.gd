@@ -33,7 +33,7 @@ const NAMES: Array[String] = ["_height_maps", "_control_maps", "_color_maps"]
 @export_dir var folder := "res://modules/world/data/terrain"
 @export var assets: Terrain3DAssets
 @export var material: Terrain3DMaterial
-## Squares along one side of the world.
+## Squares along one side of the world. A square without a file is open sea and stays empty.
 @export var world_squares := 49
 ## The files are used again and again, this many each way.
 @export var files_across := 8
@@ -148,6 +148,8 @@ func height_anywhere(place: Vector3) -> float:
 		return NAN
 	var file := file_square(square)
 	if not _far.has(file):
+		if not ResourceLoader.exists(_path_of(file)):
+			return NAN
 		if _far.size() >= 4:
 			_far.erase(_far.keys()[0])
 		var region: Terrain3DRegion = ResourceLoader.load(_path_of(file))
@@ -241,7 +243,7 @@ func _choose() -> void:
 			var square := Vector2i(x, z)
 			if x < 0 or z < 0 or x >= world_squares or z >= world_squares:
 				continue
-			if not _shown.has(square) and not _is_coming(square):
+			if not _shown.has(square) and not _is_coming(square) and ResourceLoader.exists(_path_of(file_square(square))):
 				_wanted.append(square)
 	_wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return (a - _middle).length_squared() > (b - _middle).length_squared())
