@@ -42,7 +42,7 @@ The F1 test menu has "Bring a bike to me", "Fill the tank" and "Leave 2% in the 
 
 ## Fuel
 
-A bike starts with a full tank. To add fuel, for example from a pump or a can, call this on one PC, whoever is riding:
+A bike starts with a full tank, but `game/level.gd` leaves half of it in a new world. To add fuel, for example from a pump or a can, call this on one PC, whoever is riding:
 
 ```gdscript
 var used := bike.add_fuel(5.0)  # litres
@@ -61,6 +61,8 @@ On an empty tank the bike rolls on, and W only pushes it along at walking speed.
 - The rider's PC uses up the fuel and sends it along with the position. A parked bike's fuel belongs to the host. `add_fuel` sends it to the right one.
 - Above `wobble_from` the back wheel and the tail wobble a little on sand and snow, with the rider sitting. Only those parts of the model move, not the bike itself or the rider.
 - The rider's PC moves the bike, and the host decides who rides it. A parked bike does not move.
+- A rider who dies lets go, and the bike falls over.
+- The host saves where each bike is and how much fuel it has, under the name of its node. Keep those names.
 - Other modules hear about it through `Events.ride_started`, `ride_ended` and `rider_thrown`. `Events.wheel_rolled` tells where each wheel touches the ground, which the world module turns into dust and tyre marks.
 - `data/*.tres` holds the numbers for a bike: speed, brakes, tank and fuel use, grip, suspension, where the rider sits, and how hard a crash has to be. To add a bike, add a data file and a scene that inherits `motorcycle.tscn` with another model.
 - The model is built by `models/build_rally_bike.py`. Every part is its own node, so Step 7 can swap parts and repaint `PaintMain` and `PaintSecond`. The script needs the nodes `Steering`, `ForkLower`, `FrontWheel`, `Swingarm`, `RearWheel`, `Tail`, `Kickstand` and `Dashboard`. The origin of `Dashboard` is the middle of its glass.

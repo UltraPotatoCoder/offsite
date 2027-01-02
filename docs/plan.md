@@ -17,7 +17,7 @@ What gets built, in which order, by whom, and how each step is tested. **This is
 | 2b. Backpack and bike bags | Carry items in a basic backpack and in the bike's bags | Cleaning up | Tyrone |
 | 3. Motorcycle and dash | Ride across the map with luggage on the bike, watching speed and fuel | Cleaning up | Tyrone |
 | 4. Loot and first places | Search a fuel station and carry things home | Cleaning up | Tyrone |
-| 5. Survival, tent and saving | Eat, drink, sleep, die, and continue tomorrow | Building | Tyrone |
+| 5. Survival, tent and saving | Eat, drink, sleep, die, and continue tomorrow | Cleaning up | Tyrone |
 | 6. Simple crafting | Turn scrap into food, heals and tools | Not started | Flows |
 | 7. Bike upgrades, more bikes and rider gear | Repair, paint and upgrade three different motorcycles, and dress your rider in protective gear | Not started |  |
 | 8. Base building | Build anything from a shed to a wooden house | Not started |  |
@@ -51,9 +51,9 @@ Each step adds its own buttons to the F1 test menu, such as jumping ahead in tim
 
 ## Steps
 
-A box is ticked once Tyrone has played it and said yes. That is why the boxes of Steps 1 to 4 are still open, although those steps are built. Numbers such as slot counts are starting values to tune while playing.
+A box is ticked once Tyrone has played it and said yes. That is why the boxes of Steps 1 to 5 are still open, although those steps are built. Numbers such as slot counts are starting values to tune while playing.
 
-Tyrone can still change these three until their step is built: dying makes you drop your backpack and wake at your last tent or bed (Step 5), a season lasts 7 game days of 48 real minutes each (Step 11), and friendly fire is off, with a host setting to turn it on (Step 16).
+Tyrone can still change these three: dying makes you drop your backpack and wake at your last tent or bed (Step 5, built that way), a season lasts 7 game days of 48 real minutes each (Step 11), and friendly fire is off, with a host setting to turn it on (Step 16).
 
 ### Step 0: Project setup
 
@@ -151,7 +151,7 @@ Tyrone can still change these three until their step is built: dying makes you d
 
 - [ ] Resources to gather: wood, stone, scrap metal, cloth, herbs, rubber
 - [ ] A plain recipe list: pick an item, see what it needs, press craft
-- [ ] Campfire for cooking, workbench for tools and parts
+- [ ] Campfire for cooking and boiling water, in place of the "Boil the water" button from Step 5, and a workbench for tools and parts
 - [ ] First 15 recipes across food, heals, tools and shelter pieces
 
 **Test it:** start with nothing, gather resources, light a campfire, cook a meal and craft a bandage and a tool.
@@ -282,6 +282,9 @@ Two-player features wait here until Step 16, which closes them all. Until then e
 - [ ] Two players can use the same bike bags without losing or doubling items
 - [ ] Two players raiding an outpost together
 - [ ] Friendly fire off, with a host setting to turn it on
+- [ ] A friend's character, backpack and place saved in the host's world, and the starting kit for a friend who is new. Only the host's are saved now, and only the host gets the kit. The save already has a file for each player
+- [ ] Sleeping together. One player who sleeps moves the clock on for everybody now
+- [ ] Two game windows on one PC count as the same player in a save, because they share one id. Steam accounts would solve it
 - [ ] Every finished step played with two connected players, who see the same thing
 
 ## Online

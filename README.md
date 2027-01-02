@@ -2,7 +2,7 @@
 
 A co-op motorcycle survival game, five years after people. Made with **Godot 4.8** (standard version, not .NET).
 
-The step-by-step plan and progress are in the [game creation plan](https://claude.ai/artifact/RbYot5T3HGR5FqYmkvhF81).
+**Joining the project?** Start with [docs/joining.md](docs/joining.md). What is built and decided is in [docs/briefing.md](docs/briefing.md), and what is planned, by whom, is in [docs/plan.md](docs/plan.md).
 
 ## Open it
 
@@ -11,12 +11,16 @@ The step-by-step plan and progress are in the [game creation plan](https://claud
 
 ## Play it
 
-- **F5** starts the game straight away, as the host.
+- **F5** starts the game straight away, as the host. It continues your world, or starts a new one when there is none.
 - **Two players on one PC:** in **Debug > Customize Run Instances**, turn on multiple instances and set 2. After that F5 opens two windows, and the second one joins the first by itself.
-- **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
+- **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Save and leave**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
 - **F6** plays the scene that is open, such as `modules/world/test/world_test.tscn`.
 
 WASD moves, Shift runs, the mouse looks around, Space jumps and climbs low walls, Ctrl crouches, E uses things and gets on and off a motorcycle, C stands up on it, V steps through three camera distances and first person, Tab opens your backpack, F opens the bags of a bike, M opens the map, Esc opens the menu and F1 opens the test menu.
+
+In the backpack, double click something to eat, drink, use or put it down. In a river, E drinks and F fills your empty bottles. River water makes you sick until you boil it, with the button in the backpack. At your tent, E sleeps and F packs it up.
+
+The game saves by itself every minute, when you sleep, and when you leave or close the window. **Esc > Save** does it at once. Stopping the game with F8 or the stop button in Godot loses what happened since the last save. To start over, choose **Esc > Save and leave**, then **New game** twice. Your old world is renamed, not deleted. Saves are in `%APPDATA%\Godot\app_userdata\OffSite\saves`.
 
 To look around the map quickly, press **G** to fly: Space goes up, Ctrl down, and Shift is very fast. The test menu jumps to every biome and corner, and has a slider for the time of day.
 
@@ -48,8 +52,6 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 - A module does not call another module. It emits a signal on `Events` in core, and others listen. The `core` module is there for everyone to use, and only `game` puts modules together.
 - Items, recipes, animals, guns and bikes are data files. To add an item, duplicate a file in `modules/core/items/data` and give it a new `id`.
 - To add a button to the F1 test menu, call `TestMenu.add_button(self, "My module", "What it does", my_function)`. `TestMenu.add_slider` adds a slider.
-- Each step gets its own branch and pull request.
-- Only one person edits a scene file at a time.
 - Every commit comes with a short note in [handoff](handoff), and everyone reads the others' notes before working. [CLAUDE.md](CLAUDE.md) has all the rules for working together.
 
 ## Checks
