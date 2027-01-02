@@ -50,6 +50,7 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 - To add a button to the F1 test menu, call `TestMenu.add_button(self, "My module", "What it does", my_function)`. `TestMenu.add_slider` adds a slider.
 - Each step gets its own branch and pull request.
 - Only one person edits a scene file at a time.
+- Every commit comes with a short note in [handoff](handoff), and everyone reads the others' notes before working. [CLAUDE.md](CLAUDE.md) has all the rules for working together.
 
 ## Checks
 

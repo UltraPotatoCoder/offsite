@@ -10,3 +10,5 @@
 Thumbs.db
 *.blend1
 __pycache__/
+# What each person tells only their own Claude
+CLAUDE.local.md
