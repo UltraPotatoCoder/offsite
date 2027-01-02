@@ -64,7 +64,7 @@ func _run() -> void:
 	for other: Motorcycle in _riders():
 		if other != bike:
 			for i in 10:
-				other._receive_state.rpc(Vector3(0, 500, 0), Vector4.ZERO, Vector3.ZERO, Vector2.ZERO)
+				other._receive_state.rpc(Vector3(0, 500, 0), Vector4.ZERO, Vector3.ZERO, Vector2.ZERO, 0.0)
 	await get_tree().create_timer(0.5).timeout
 	if _riders().any(func(seen: Motorcycle) -> bool: return seen.position.y > 1.0):
 		_finish("a player moved someone else's bike")

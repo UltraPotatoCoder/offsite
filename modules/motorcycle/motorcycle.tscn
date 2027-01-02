@@ -4,6 +4,8 @@
 [ext_resource type="Resource" path="res://modules/motorcycle/data/rally_bike.tres" id="2"]
 [ext_resource type="PackedScene" path="res://modules/motorcycle/models/rally_bike.glb" id="3"]
 [ext_resource type="Script" path="res://modules/core/interactable.gd" id="4"]
+[ext_resource type="PackedScene" path="res://modules/motorcycle/dash/bike_dash.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://modules/motorcycle/dash/bike_screen.tscn" id="6"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.28
@@ -57,6 +59,11 @@ fixed_size = true
 text = "Too deep"
 font_size = 56
 outline_size = 14
+
+[node name="Dash" parent="." instance=ExtResource("5")]
+visible = false
+
+[node name="Screen" parent="." instance=ExtResource("6")]
 
 [node name="HostSync" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("host_replication")

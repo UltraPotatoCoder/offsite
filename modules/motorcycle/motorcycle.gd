@@ -41,6 +41,19 @@ const MAX_KERB := 0.45
 const LOST_AFTER_SECONDS := 6.0
 ## Squared distance of the bike's weight from its middle, which sets how fast it pitches.
 const PITCH_INERTIA := 0.36
+## In the air W lifts the nose this far above the way the bike flies, and S drops it.
+const NOSE_UP := 0.12
+const NOSE_DOWN := 0.35
+## How fast A and D turn the bike in the air, in radians per second.
+const AIR_TURN := 0.5
+## Legs take part of a landing, so standing allows this much harder ones.
+const STANDING_LANDING := 1.3
+## A hit from this part of a crash on shakes the bike, which costs grip for a moment.
+const SHAKE_FROM := 0.45
+const SHAKE_SECONDS := 0.7
+## Out of fuel, the rider pushes the bike along with their feet, up to this speed.
+const FEET_SPEED := 1.5
+const FEET_PUSH := 3.0
 
 ## Tells how high the water surface is at a position. The level sets it, and without it
 ## there is no water.
@@ -69,6 +82,8 @@ var net_wheels := Vector2.ZERO
 
 var steering := 0.0
 var lean := 0.0
+## Litres in the tank, the same on every PC. Change it with [method add_fuel].
+var fuel := 0.0
 
 var _yaw := 0.0
 var _pitch := 0.0
@@ -82,6 +97,10 @@ var _rear: Wheel
 ## Set between a crash and the host taking the bike back.
 var _crashed := false
 var _landing_hit := 0.0
+## How much the last hit still shakes the bike, from 0 to 1.
+var _shaken := 0.0
+## What the ground under the wheels does, as [GroundGrip] describes it. It changes smoothly.
+var _ground := GroundGrip.DIRT
 var _send_in := 0.0
 ## The sideways push of the corner, compared with gravity, and how fast it changes.
 var _corner := 0.0
@@ -126,6 +145,9 @@ var _holds: Array[Node3D] = []
 @onready var _seat: Node3D = $Visual/Seat
 @onready var _reach: Interactable = $Reach
 @onready var _prompt: Label3D = $Prompt
+## The dash on the player's screen, and the one on the bike itself.
+@onready var _dash: BikeDash = $Dash
+@onready var _screen: BikeScreen = $Screen
 
 
 class Wheel:
@@ -146,6 +168,8 @@ func _ready() -> void:
 	_front = _make_wheel("ForkLower", "FrontWheel")
 	_rear = _make_wheel("Swingarm", "RearWheel")
 	_seat.position = data.seat_position
+	_screen.reparent(_part("Dashboard"), false)
+	fuel = data.tank_size
 	for hold: Array in [[_bars, data.grip_position], [_visual, data.peg_position]]:
 		for side: float in [-1.0, 1.0]:
 			var marker := Marker3D.new()
@@ -163,6 +187,8 @@ func _ready() -> void:
 	Events.rider_stood.connect(_on_rider_stood)
 	if get_tree().get_first_node_in_group(GROUP) == self:
 		TestMenu.add_button(self, "Motorcycle", "Bring a bike to me", _bring_nearest)
+		TestMenu.add_button(self, "Motorcycle", "Fill the tank", _fill_nearest.bind(1.0))
+		TestMenu.add_button(self, "Motorcycle", "Leave 2% in the tank", _fill_nearest.bind(0.02))
 	_on_rider_changed(0)
 
 
@@ -191,6 +217,17 @@ func attach(thing: Node3D) -> void:
 	_visual.add_child(thing)
 
 
+## Puts fuel in the tank, or takes it out when [param litres] is negative. Call it on any
+## PC, on one only. Returns how much went in, which is less when the tank is full.
+func add_fuel(litres: float) -> float:
+	var fits := clampf(litres, -fuel, data.tank_size - fuel)
+	# Shown here right away, but the PC that moves the bike has the last word.
+	fuel += fits
+	if not _is_mine():
+		_change_fuel.rpc_id(rider_id if rider_id != 0 else 1, fits)
+	return fits
+
+
 ## Moves the bike one physics step. [param throttle] and [param steer] go from -1 to 1,
 ## where a negative throttle brakes and then rolls back.
 func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
@@ -212,8 +249,11 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 	_skid = move_toward(_skid, float(skid), delta / (data.slip_build if skid else data.slip_fade))
 	_front_depth = _depth_at(_front)
 	_rear_depth = _depth_at(_rear)
+	_shaken = move_toward(_shaken, 0.0, delta / SHAKE_SECONDS)
+	_burn_fuel(throttle, delta)
 
 	if is_on_ground():
+		_feel_ground(delta)
 		var normal := (_front.normal + _rear.normal).normalized()
 		var weight := gravity * maxf(normal.y, 0.0)
 		_push_along(throttle, skid, weight, delta)
@@ -221,10 +261,12 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 	else:
 		_swing_tail(0.0, delta)
 		_corner_towards(0.0, delta)
-		_lean_towards(steering * 0.2, delta)
-		# The nose slowly follows the direction of travel.
+		_lean_towards(steering * 0.35, delta)
+		_yaw -= steering * AIR_TURN * delta
+		# The nose slowly follows the direction of travel, and the rider can tip it.
 		var flat := Vector2(velocity.x, velocity.z).length()
 		var target := clampf(atan2(velocity.y, maxf(flat, 5.0)), -0.5, 0.5)
+		target += throttle * (NOSE_UP if throttle > 0.0 else NOSE_DOWN)
 		_pitch_speed = lerpf(_pitch_speed, (target - _pitch) * 2.5, 1.0 - exp(-6.0 * delta))
 	_wade(delta)
 
@@ -238,10 +280,14 @@ func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:
 	for i in get_slide_collision_count():
 		var normal := get_slide_collision(i).get_normal()
 		velocity -= normal * minf(velocity.dot(normal), 0.0)
-	var hit := (before - velocity).length()
-	if hit > data.crash_speed or _landing_hit > data.landing_speed:
-		_crash(before, maxf(hit, _landing_hit))
+	var hit := before - velocity
+	# How close each of them came to a crash, which is at 1.
+	var hit_part := hit.length() / data.crash_speed
+	var landing_part := _landing_hit / (data.landing_speed * lerpf(1.0, STANDING_LANDING, _standing))
+	if maxf(hit_part, landing_part) > 1.0:
+		_crash(before, maxf(hit.length(), _landing_hit))
 		return
+	_shake(hit_part, landing_part, hit.normalized())
 	_come_back_when_lost(delta)
 	_come_back_when_sunk(delta)
 	_send()
@@ -287,7 +333,13 @@ func _process(delta: float) -> void:
 	_wobble_tail(delta)
 	_visual.rotate_object_local(Vector3.BACK, -lean)
 	_move_parts(delta)
-	_prompt.visible = is_ridden_by_me() and _front_depth > data.wading_depth
+	var too_deep := _front_depth > data.wading_depth
+	_prompt.text = "Too deep" if too_deep else "Out of fuel"
+	_prompt.visible = is_ridden_by_me() and (too_deep or fuel <= 0.0)
+	_dash.visible = is_ridden_by_me()
+	if _dash.visible:
+		_dash.show_ride(get_speed(), fuel / data.tank_size)
+	_screen.show_ride(get_speed(), fuel / data.tank_size)
 
 
 ## Getting on goes through the Interactable, and this is for getting off.
@@ -295,7 +347,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and is_ridden_by_me():
 		if is_on_ground() and velocity.length() < GET_OFF_SPEED:
 			get_viewport().set_input_as_handled()
-			_ask_to_get_off.rpc_id(1, net_position, net_pose)
+			_ask_to_get_off.rpc_id(1, net_position, net_pose, fuel)
 
 
 ## Asks the host for the bike. rider_id changes when it says yes.
@@ -313,12 +365,22 @@ func _ask_to_ride() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _ask_to_get_off(last_position: Vector3, last_pose: Vector4) -> void:
+func _ask_to_get_off(last_position: Vector3, last_pose: Vector4, last_fuel: float) -> void:
 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != rider_id:
 		return
 	net_position = last_position
 	net_pose = last_pose
+	fuel = clampf(last_fuel, 0.0, data.tank_size)
 	rider_id = 0
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _change_fuel(litres: float) -> void:
+	if _is_mine():
+		fuel = clampf(fuel + litres, 0.0, data.tank_size)
+	else:
+		# Somebody got on or off at the same moment, so pass it on.
+		_change_fuel.rpc_id(rider_id if rider_id != 0 else 1, litres)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -331,14 +393,15 @@ func _share(delta: float) -> void:
 	_send_in -= delta
 	if _send_in <= 0.0:
 		_send_in = SEND_PARKED if rider_id == 0 else SEND_RIDDEN
-		_receive_state.rpc(net_position, net_pose, net_velocity, net_wheels)
+		_receive_state.rpc(net_position, net_pose, net_velocity, net_wheels, fuel)
 
 
 ## A message and not a MultiplayerSynchronizer, because the sender changes when someone
 ## gets on or off. Updates from the previous one can still be on their way then. They are
 ## normal and are dropped here, where a synchronizer reports each one as an error.
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _receive_state(place: Vector3, pose: Vector4, speed: Vector3, wheels: Vector2) -> void:
+func _receive_state(
+		place: Vector3, pose: Vector4, speed: Vector3, wheels: Vector2, litres: float) -> void:
 	var sender := rider_id if rider_id != 0 else 1
 	if multiplayer.get_remote_sender_id() != sender or _is_mine():
 		return
@@ -346,6 +409,7 @@ func _receive_state(place: Vector3, pose: Vector4, speed: Vector3, wheels: Vecto
 	net_pose = pose
 	net_velocity = speed
 	net_wheels = wheels
+	fuel = litres
 
 
 func _on_player_left(peer_id: int) -> void:
@@ -451,12 +515,37 @@ func _touch_ground(wheel: Wheel, gravity: float, delta: float) -> void:
 			velocity -= wheel.normal * into * 0.5
 
 
+## Looks up how the ground under the wheels rides. Without [member ground_kind] it is dirt.
+func _feel_ground(delta: float) -> void:
+	var found := Vector4.ZERO
+	var touching := 0
+	for wheel: Wheel in [_front, _rear]:
+		if wheel.touches:
+			var place := to_global(Vector3(0.0, wheel.push, wheel.hub.z))
+			var kind: int = ground_kind.call(place) if ground_kind.is_valid() else GroundGrip.DIRT_KIND
+			found += GroundGrip.of(kind, _front_depth if wheel == _front else _rear_depth)
+			touching += 1
+	_ground = _ground.lerp(found / touching, 1.0 - exp(-8.0 * delta))
+
+
+## The part of the normal grip that is left: [param ground] is what the ground gives.
+func _grip_left(ground: float) -> float:
+	return ground * lerpf(1.0, data.standing_grip, _standing) * (1.0 - 0.5 * _shaken)
+
+
+## The engine uses more on full throttle and at high speed.
+func _burn_fuel(throttle: float, delta: float) -> void:
+	var fast := clampf(absf(velocity.dot(global_basis.z)) / data.top_speed, 0.0, 1.0)
+	var power := maxf(throttle, 0.0) * lerpf(0.4, 1.0, fast)
+	fuel = maxf(fuel - lerpf(data.idle_fuel, data.full_fuel, power) / 60.0 * delta, 0.0)
+
+
 ## Engine, brakes and rolling, along the direction the bike points. [param weight] is how
 ## hard the ground carries the bike, in m/s².
 func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> void:
 	var forward := -global_basis.z
 	var speed := velocity.dot(forward)
-	var hold := weight * lerpf(1.0, data.standing_grip, _standing)
+	var hold := weight * _grip_left(_ground.x)
 	var most := data.grip * hold
 	var wanted := 0.0
 	# Stopping and rolling back use the same key, so wait a moment in between.
@@ -476,8 +565,10 @@ func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> vo
 		forward = forward.rotated(global_basis.y, _slip + _slide)
 	elif reversing:
 		wanted = 6.0 * throttle if speed > -data.reverse_speed else 0.0
-	elif throttle > 0.0:
-		if _rear.touches and _front_depth < data.wading_depth:
+	elif throttle > 0.0 and (fuel > 0.0 or speed < FEET_SPEED):
+		if fuel <= 0.0:
+			wanted = throttle * FEET_PUSH
+		elif _rear.touches and _front_depth < data.wading_depth:
 			wanted = throttle * data.acceleration * (1.0 - pow(clampf(speed / data.top_speed, 0.0, 1.0), 2.0))
 	elif absf(speed) < 0.6:
 		wanted = -speed / delta
@@ -485,6 +576,9 @@ func _push_along(throttle: float, skid: bool, weight: float, delta: float) -> vo
 		wanted = -signf(speed) * (1.0 + 0.05 * absf(speed))
 	var push := clampf(wanted, -most, most)
 	velocity += forward * push * delta
+	# Soft ground slows the wheels, more the faster they turn.
+	var along := velocity.dot(forward)
+	velocity -= forward * signf(along) * minf(_ground.z * (1.0 + 0.04 * absf(along)) * delta, absf(along))
 	# The nose dives under braking and rises under power.
 	if _front.touches and _rear.touches and (absf(speed) > 0.5 or throttle > 0.0):
 		# Less so once that end is already light, or it would flip over on steep ground.
@@ -499,7 +593,7 @@ func _turn(throttle: float, gravity: float, weight: float, delta: float) -> void
 	# The speed along the path, which the nose points away from in a slide.
 	var fast := absf(speed) / cos(_slip + _slide)
 	# Braking leaves a little less grip for the corner, and sliding a lot less.
-	var hold := weight * lerpf(1.0, data.standing_grip, _standing)
+	var hold := weight * _grip_left(_ground.y)
 	var side_grip := data.cornering_grip * hold * (1.0 - 0.2 * _brake) * lerpf(1.0, SLIDE_GRIP, _skid)
 	var tightest := minf(fast * fast / data.turning_radius, side_grip)
 	_corner_towards(steering * tightest / gravity * signf(speed), delta)
@@ -530,7 +624,7 @@ func _swing_tail(slip: float, delta: float) -> void:
 	var smooth := 1.0 - exp(-6.0 * delta)
 	var growing := absf(slip) > absf(_load) and slip * _load >= 0.0
 	_load = move_toward(_load, slip, delta / (data.slip_build if growing else data.slip_fade))
-	_slip = lerpf(_slip, _load * deg_to_rad(data.rear_slip) * calm, smooth)
+	_slip = lerpf(_slip, _load * deg_to_rad(data.rear_slip) * _ground.w * calm, smooth)
 
 	var swing := _slip - before
 	# With Space the back follows the bars, and goes out as far as the slide has built up.
@@ -594,16 +688,33 @@ func _apply_rotation() -> void:
 	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
 
 
-## Throws the rider off and leaves the bike on its side.
+## A hit that is not hard enough for a crash costs grip for a moment, and one from the side
+## turns the bars away from it. Both parts go from 0 to 1, where a crash starts, and
+## [param into] points into what it hit.
+func _shake(hit_part: float, landing_part: float, into: Vector3) -> void:
+	var size := inverse_lerp(SHAKE_FROM, 1.0, maxf(hit_part, landing_part))
+	if size <= 0.0:
+		return
+	_shaken = maxf(_shaken, size)
+	if hit_part > SHAKE_FROM:
+		steering = clampf(steering - into.dot(global_basis.x) * size, -1.0, 1.0)
+
+
+## Throws the rider off and leaves the bike on its side. [param speed] is how it was going
+## before the hit, and [param impact] how hard the hit was. The harder, the further they fly.
 func _crash(speed: Vector3, impact: float) -> void:
 	_crashed = true
+	var hard := clampf(inverse_lerp(data.crash_speed, data.top_speed, impact), 0.0, 1.0)
+	# The rider keeps going along what they hit, and less into it.
+	var throw := (velocity * 0.75 + (speed - velocity) * 0.4).limit_length(16.0)
+	throw.y = maxf(throw.y, 0.0) + lerpf(1.5, 4.0, hard)
 	_put_on_ground()
 	velocity = Vector3.ZERO
 	steering = 0.0
 	lean = LYING_LEAN if lean >= 0.0 else -LYING_LEAN
 	_send()
-	Events.rider_thrown.emit(rider_id, speed.limit_length(14.0) * 0.6 + Vector3.UP * 2.5, impact)
-	_ask_to_get_off.rpc_id(1, net_position, net_pose)
+	Events.rider_thrown.emit(rider_id, throw, impact)
+	_ask_to_get_off.rpc_id(1, net_position, net_pose, fuel)
 
 
 func _come_back_when_lost(delta: float) -> void:
@@ -643,6 +754,7 @@ func _settle() -> void:
 	_skid = 0.0
 	_slip = 0.0
 	_slide = 0.0
+	_shaken = 0.0
 
 
 func _go_to_sent_place() -> void:
@@ -709,14 +821,28 @@ func _bring_nearest() -> void:
 	if camera == null or bikes.is_empty():
 		return
 	var eye := camera.global_position
-	bikes.sort_custom(func(a: Motorcycle, b: Motorcycle) -> bool:
-		return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
 	var turn := Basis(Vector3.UP, camera.global_rotation.y)
 	var spot := eye + turn * Vector3(0.0, 0.0, -8.0)
 	var ground := _ground_at(spot, 3.0)
 	if not ground.is_empty():
 		spot = ground.position
-	bikes[0]._ask_to_move.rpc_id(1, Transform3D(turn.rotated(Vector3.UP, PI / 2.0), spot))
+	_nearest_of(bikes, eye)._ask_to_move.rpc_id(1, Transform3D(turn.rotated(Vector3.UP, PI / 2.0), spot))
+
+
+## Fills the tank of the nearest bike up to [param part], where 1 is full.
+func _fill_nearest(part: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var bike := _nearest_of(get_tree().get_nodes_in_group(GROUP), camera.global_position)
+		bike.add_fuel(bike.data.tank_size * part - bike.fuel)
+
+
+func _nearest_of(bikes: Array[Node], eye: Vector3) -> Motorcycle:
+	var nearest: Motorcycle = bikes[0]
+	for bike: Motorcycle in bikes:
+		if bike.global_position.distance_squared_to(eye) < nearest.global_position.distance_squared_to(eye):
+			nearest = bike
+	return nearest
 
 
 # --- Looks --------------------------------------------------------------------------

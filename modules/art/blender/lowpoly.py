@@ -44,7 +44,8 @@ class Part:
         self.materials = []
         self.parent = parent
 
-    def add(self, points, faces, mat, bevel=0.0):
+    def add(self, points, faces, mat, bevel=0.0, smooth=False):
+        """A smooth piece looks round, except over edges sharper than about 40 degrees."""
         piece = bmesh.new()
         made = [piece.verts.new(p) for p in points]
         for face in faces:
@@ -58,6 +59,10 @@ class Part:
         index = self.materials.index(mat)
         for face in piece.faces:
             face.material_index = index
+            face.smooth = smooth
+        if smooth:
+            for edge in piece.edges:
+                edge.smooth = len(edge.link_faces) == 2 and edge.calc_face_angle(0) < 0.7
         temporary = bpy.data.meshes.new("piece")
         piece.to_mesh(temporary)
         piece.free()
@@ -72,7 +77,7 @@ class Part:
         self.add(points, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)],
                 mat, bevel)
 
-    def tube(self, path, radius, mat, sides=6):
+    def tube(self, path, radius, mat, sides=6, smooth=False):
         """A pipe through the points. The radius may be one number or one per point."""
         path = [Vector(p) for p in path]
         radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(path)
@@ -92,13 +97,13 @@ class Part:
                 faces.append((i * sides + s, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + s))
         faces.append(tuple(range(sides)))
         faces.append(tuple((len(path) - 1) * sides + s for s in range(sides)))
-        self.add(points, faces, mat)
+        self.add(points, faces, mat, 0.0, smooth)
 
-    def mirrored_tube(self, path, radius, mat, sides=6):
-        self.tube(path, radius, mat, sides)
-        self.tube([(-x, y, z) for x, y, z in path], radius, mat, sides)
+    def mirrored_tube(self, path, radius, mat, sides=6, smooth=False):
+        self.tube(path, radius, mat, sides, smooth)
+        self.tube([(-x, y, z) for x, y, z in path], radius, mat, sides, smooth)
 
-    def ring(self, centre, profile, mat, segments=20):
+    def ring(self, centre, profile, mat, segments=20, smooth=False):
         """Turns a closed outline of (x, radius) points around the sideways axis."""
         cx, cy, cz = centre
         points, faces, count = [], [], len(profile)
@@ -111,7 +116,7 @@ class Part:
             for p in range(count):
                 q = (p + 1) % count
                 faces.append((s * count + p, s * count + q, n * count + q, n * count + p))
-        self.add(points, faces, mat)
+        self.add(points, faces, mat, 0.0, smooth)
 
     def disc(self, centre, radius, width, mat, segments=14, chamfer=0.0):
         cx, cy, cz = centre
@@ -154,7 +159,7 @@ class Part:
                 faces.append(tuple(range(count, 2 * count)))
                 self.add(points, faces, mat, bevel)
 
-    def loft(self, sections, mat, bevel=0.0):
+    def loft(self, sections, mat, bevel=0.0, smooth=False):
         """Joins cross sections. Each is (y, [(x, z), ...]) for the right half, listed
         from the top middle to the bottom middle. A z may also be (z, y offset)."""
         points, faces = [], []
@@ -172,7 +177,7 @@ class Part:
                 faces.append((r * count + p, r * count + q, (r + 1) * count + q, (r + 1) * count + p))
         faces.append(tuple(range(count)))
         faces.append(tuple((len(rings) - 1) * count + p for p in range(count)))
-        self.add(points, faces, mat, bevel)
+        self.add(points, faces, mat, bevel, smooth)
 
     def build(self, made):
         """Moves the shapes into this node's own space and shades every face a little differently."""
@@ -186,6 +191,8 @@ class Part:
         picker = random.Random(self.name)
         for face in data.polygons:
             shade = 1.0 - picker.random() * 0.14
+            if face.use_smooth:
+                shade = 0.95
             for corner in face.loop_indices:
                 height = (self.frame @ data.vertices[data.loops[corner].vertex_index].co).z
                 value = shade * (0.72 + 0.28 * min(max(height / 0.9, 0.0), 1.0))
