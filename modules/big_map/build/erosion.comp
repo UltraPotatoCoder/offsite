@@ -1,0 +1,121 @@
+#version 450
+// Lets the mountains rise while running water cuts valleys into them, on the whole map at
+// once first with few points and then with
+// more. Each run is one small step in time.
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 0, binding = 0, std430) restrict buffer Heights { float heights[]; };
+layout(set = 0, binding = 1, std430) restrict buffer NextHeights { float next_heights[]; };
+layout(set = 0, binding = 2, std430) restrict buffer Drained { float drained[]; };
+layout(set = 0, binding = 3, std430) restrict buffer NextDrained { float next_drained[]; };
+layout(set = 0, binding = 4, std430) restrict buffer Downhill { int downhill[]; };
+// How fast the ground rises here, 0 to about 1. Ground that does not rise stays put.
+layout(set = 0, binding = 5, std430) restrict readonly buffer Rising { float rising[]; };
+
+// Where ground that stays put stays.
+layout(set = 0, binding = 6, std430) restrict readonly buffer Ground { float ground[]; };
+
+layout(push_constant, std430) uniform Params {
+	int size;
+	int mode; // 0: way down in Heights, 1: erode into Next, 3: way down in Next, 2: erode back into Heights.
+	// 4 and 5 make the starting surface, which slopes down to an outlet from everywhere
+	float cell;
+	float cutting;
+	float steepest; // slopes above this slide down
+	float rise; // metres per step where Rising is 1
+	float speed;
+	float pad;
+} params;
+
+const ivec2 AROUND[8] = ivec2[8](ivec2(-1, -1), ivec2(0, -1), ivec2(1, -1), ivec2(-1, 0),
+		ivec2(1, 0), ivec2(-1, 1), ivec2(0, 1), ivec2(1, 1));
+
+uint hash(uint v) {
+	v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; v ^= v >> 16;
+	return v;
+}
+// Uneven ground, so valleys do not line up with the grid.
+float uneven(int i, uint salt) { return float(hash(uint(i) * 2654435761u + salt) & 0xFFFFu) / 65535.0; }
+
+void main() {
+	ivec2 c = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(c, ivec2(params.size)))) return;
+	int i = c.y * params.size + c.x;
+	bool second = params.mode == 2 || params.mode == 3;
+	bool border = any(equal(c, ivec2(0))) || any(equal(c, ivec2(params.size - 1)));
+
+	if (params.mode >= 4) {
+		bool back = params.mode == 5;
+		float lowest = ground[i];
+		if (rising[i] > 0.05 && !border) {
+			lowest = 1e5;
+			for (int k = 0; k < 8; k++) {
+				int j = i + AROUND[k].y * params.size + AROUND[k].x;
+				float from = back ? next_heights[j] : heights[j];
+				lowest = min(lowest, from + length(vec2(AROUND[k])) * params.cell * (0.01 + 0.09 * uneven(i, uint(k))));
+			}
+		}
+		if (back) heights[i] = lowest; else next_heights[i] = lowest;
+		return;
+	}
+
+	if (params.mode == 0 || params.mode == 3) { // the steepest way down, or -1
+		float h = second ? next_heights[i] : heights[i];
+		float best = 0.0;
+		int way = -1;
+		if (!border) for (int k = 0; k < 8; k++) {
+			int j = i + AROUND[k].y * params.size + AROUND[k].x;
+			float drop = (h - (second ? next_heights[j] : heights[j])) / length(vec2(AROUND[k]));
+			drop *= 0.55 + 0.9 * uneven(i, uint(k) * 77u + 5u);
+			if (drop > best) { best = drop; way = k; }
+		}
+		downhill[i] = way;
+		return;
+	}
+
+	float h = second ? next_heights[i] : heights[i];
+	float area = params.cell * params.cell;
+	float raised = h;
+	if (!border) {
+		// Water from every neighbour whose way down leads here.
+		for (int k = 0; k < 8; k++) {
+			int j = i + AROUND[k].y * params.size + AROUND[k].x;
+			if (downhill[j] == 7 - k) area += second ? next_drained[j] : drained[j];
+		}
+		if (rising[i] > 0.0) {
+			raised = h + rising[i] * params.rise * (0.8 + 0.4 * uneven(i, 9u));
+			int way = downhill[i];
+			if (way >= 0) {
+				int j = i + AROUND[way].y * params.size + AROUND[way].x;
+				float below = second ? next_heights[j] : heights[j];
+				float far = length(vec2(AROUND[way])) * params.cell;
+				float cut = params.cutting * pow(area, 0.4) / far;
+				raised = (raised + cut * below) / (1.0 + cut);
+				// Soil creep rounds the crests and hides the grid.
+				float near = 0.0, corner = 0.0;
+				for (int k = 0; k < 8; k++) {
+					int n = i + AROUND[k].y * params.size + AROUND[k].x;
+					float other = second ? next_heights[n] : heights[n];
+					if (AROUND[k].x == 0 || AROUND[k].y == 0) near += other; else corner += other;
+				}
+				float mean = near / 6.0 + corner / 12.0;
+				float too_steep = smoothstep(0.7, 1.3, (raised - below) / (far * params.steepest));
+				raised += (mean - raised) * (0.012 + 0.5 * too_steep) * params.speed;
+			} else {
+				// A hollow fills up until the water can run out.
+				float lowest = 1e9;
+				for (int k = 0; k < 8; k++) {
+					int j = i + AROUND[k].y * params.size + AROUND[k].x;
+					lowest = min(lowest, second ? next_heights[j] : heights[j]);
+				}
+				raised = max(raised, lowest + 0.02);
+			}
+		}
+	}
+	// Where the ground hardly rises it is held in place, so there is no edge between
+	// worn and untouched land.
+	raised = mix(raised, ground[i], pow(1.0 - smoothstep(0.0, 0.2, rising[i]), 8.0));
+	if (second) { heights[i] = raised; drained[i] = area; }
+	else { next_heights[i] = raised; next_drained[i] = area; }
+}

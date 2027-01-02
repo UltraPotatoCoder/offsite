@@ -1,0 +1,613 @@
+#version 450
+// Shapes the big map on the graphics card, from the painting. build_map.gd runs it once per
+// region and pass. Painting, trees and rocks are the same as in modules/world/build/terrain.comp.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+const int PASS_SHAPE = 0; // height and surroundings of every point
+const int PASS_PAINT = 1; // ground textures and tint, from the shape
+const int PASS_SCATTER = 2; // trees, bushes and rocks, from the shape
+const int PASS_RISING = 3; // where erosion lifts the ground
+
+const int VALLEY = 0, PINE = 1, DESERT = 2, CANYON = 3, WETLAND = 4, SNOW = 5, CITY = 6;
+const float NONE = 1e6;
+// Kinds of spot in the list of roads. 0 is a road or a level yard.
+const float RAISED = 1.0, CLEARED = 2.0, LOWERED = 4.0, EVENED = 5.0;
+
+struct Segment {
+	vec4 from; // x, z, height, half width
+	vec4 to;
+	vec4 info; // roads: 1 if paved, 1 if on a bridge, kind of spot. Rivers: 1 if dry
+};
+struct Around {
+	vec4 biomes; // valley, pine, desert, canyon
+	vec4 more; // wetland, snow, city, height of the water surface
+	vec4 near; // metres to: river bank, paved road edge, dirt track edge, street edge
+};
+
+// What painting.comp made, for every painted square of the whole map.
+struct Painted {
+	uvec4 a; // pairs of shares: valley, pine, desert, canyon, wetland, snow, city, no height
+	uvec2 b; // flat, rolling hills, high hills, mountains
+	float coast; // metres to the sea, below 0 in the sea
+	float pad;
+};
+layout(set = 0, binding = 0, std430) readonly buffer Painting { Painted painted[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Rivers { Segment rivers[]; };
+layout(set = 0, binding = 2, std430) readonly buffer Roads { Segment roads[]; };
+layout(set = 0, binding = 3, std430) buffer Heights { float heights[]; };
+layout(set = 0, binding = 4, std430) buffer Surroundings { Around around[]; };
+layout(set = 0, binding = 5, std430) writeonly buffer Control { uint control[]; };
+layout(set = 0, binding = 6, std430) writeonly buffer Tint { uint tint[]; };
+layout(set = 0, binding = 7, std430) writeonly buffer Scatter { vec4 scatter[]; };
+
+// What erosion changed, over the whole map.
+layout(set = 0, binding = 8, std430) readonly buffer Eroded { float eroded[]; };
+
+layout(push_constant, std430) uniform Params {
+	vec2 corner;
+	float spacing;
+	int size; // points along one side, without the border
+	int mode;
+	int painted_side;
+	int river_count;
+	int road_count;
+	float painted_cell; // metres
+	float half_map;
+	int eroded_side; // 0 before the erosion
+	int pad0, pad1, pad2, pad3, pad4;
+} params;
+
+// ---------------------------------------------------------------- noise
+
+uint hash(uvec2 v) {
+	uint h = v.x * 0x9E3779B1u ^ (v.y * 0x85EBCA77u + 0x27D4EB2Fu);
+	h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+	return h;
+}
+float hash1(ivec2 c, uint salt) { return float(hash(uvec2(c) + salt * 7919u) >> 8) / 16777216.0; }
+vec2 slope_at(ivec2 c) { float a = hash1(c, 3u) * 6.2831853; return vec2(cos(a), sin(a)); }
+
+// Smooth noise from -1 to 1, with its slope in yz.
+vec3 noised(vec2 p) {
+	ivec2 i = ivec2(floor(p));
+	vec2 f = p - vec2(i);
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+	vec2 ga = slope_at(i), gb = slope_at(i + ivec2(1, 0)), gc = slope_at(i + ivec2(0, 1)), gd = slope_at(i + ivec2(1, 1));
+	float a = dot(ga, f), b = dot(gb, f - vec2(1, 0)), c = dot(gc, f - vec2(0, 1)), d = dot(gd, f - vec2(1, 1));
+	float k = a - b - c + d;
+	return 1.4 * vec3(a + u.x * (b - a) + u.y * (c - a) + u.x * u.y * k,
+			ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd)
+			+ du * (u.yx * k + vec2(b, c) - a));
+}
+const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+
+float fbm(vec2 p, int octaves) {
+	float sum = 0.0, amount = 0.5;
+	for (int i = 0; i < octaves; i++) {
+		sum += amount * noised(p).x;
+		p = TURN * p * 2.03 + 17.3;
+		amount *= 0.5;
+	}
+	return sum;
+}
+
+
+// ---------------------------------------------------------------- shape
+
+// The painting around one point. Borders are bent a little, so they do not show the brush.
+struct Place {
+	float share[7];
+	float level[5]; // the biome decides, flat, rolling hills, high hills, mountains
+	float coast;
+};
+
+vec4 spline(float f) {
+	return vec4(pow(1.0 - f, 3.0), 3.0 * f * f * f - 6.0 * f * f + 4.0,
+			-3.0 * f * f * f + 3.0 * f * f + 3.0 * f + 1.0, f * f * f) / 6.0;
+}
+
+Place find_place(vec2 p) {
+	vec2 bend = vec2(fbm(p / 620.0, 5), fbm(p / 620.0 + 91.0, 5));
+	Place place;
+	for (int i = 0; i < 7; i++) place.share[i] = 0.0;
+	for (int i = 0; i < 5; i++) place.level[i] = 0.0;
+	place.coast = 0.0;
+	float side = float(params.painted_side);
+	// Biomes and heights first, then the coast, which is bent less so bays stay where they are.
+	for (int part = 0; part < 2; part++) {
+		vec2 grid = (p + bend * (part == 0 ? 210.0 : 70.0)) / params.painted_cell + side * 0.5 - 0.5;
+		grid = clamp(grid, vec2(1.0), vec2(side - 3.0));
+		ivec2 i = ivec2(grid);
+		vec4 wx = spline(grid.x - float(i.x)), wy = spline(grid.y - float(i.y));
+		for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+			float w = wx[x] * wy[y];
+			int index = (i.y + y - 1) * params.painted_side + i.x + x - 1;
+			if (part == 1) { place.coast += w * painted[index].coast; continue; }
+			uvec4 a = painted[index].a;
+			uvec2 b = painted[index].b;
+			vec2 v = unpackUnorm2x16(a.x) * w; place.share[0] += v.x; place.share[1] += v.y;
+			v = unpackUnorm2x16(a.y) * w; place.share[2] += v.x; place.share[3] += v.y;
+			v = unpackUnorm2x16(a.z) * w; place.share[4] += v.x; place.share[5] += v.y;
+			v = unpackUnorm2x16(a.w) * w; place.share[6] += v.x; place.level[0] += v.y;
+			v = unpackUnorm2x16(b.x) * w; place.level[1] += v.x; place.level[2] += v.y;
+			v = unpackUnorm2x16(b.y) * w; place.level[3] += v.x; place.level[4] += v.y;
+		}
+	}
+	return place;
+}
+
+float terraces(float h, float step_height, float sharp) {
+	float level = h / step_height;
+	float part = fract(level);
+	return (floor(level) + mix(part, smoothstep(0.5 - 0.5 / sharp, 0.5 + 0.5 / sharp, part), 0.85)) * step_height;
+}
+
+// How high the ground is before erosion, and how much it rolls, in metres. One row for each
+// biome, one column for each rough height: the biome decides, flat, rolling, high, mountains.
+const float BASE[35] = float[35](
+	44.0, 15.0, 42.0, 92.0, 165.0, // valley
+	105.0, 20.0, 50.0, 105.0, 175.0, // pine
+	38.0, 16.0, 38.0, 85.0, 150.0, // desert
+	70.0, 10.0, 34.0, 70.0, 110.0, // canyon, at the bottom
+	1.3, 1.3, 12.0, 55.0, 130.0, // wetland
+	230.0, 34.0, 75.0, 140.0, 215.0, // snow
+	19.0, 12.0, 19.0, 48.0, 95.0 // city
+);
+const float ROLL[35] = float[35](
+	44.0, 11.0, 44.0, 74.0, 90.0,
+	90.0, 14.0, 46.0, 80.0, 95.0,
+	16.0, 8.0, 24.0, 55.0, 75.0,
+	30.0, 6.0, 20.0, 30.0, 45.0,
+	0.0, 0.0, 14.0, 50.0, 80.0,
+	110.0, 20.0, 50.0, 85.0, 105.0,
+	5.0, 3.0, 7.0, 16.0, 30.0
+);
+// How far the top of a canyon is above its bottom.
+const float CANYON_DEPTH[5] = float[5](140.0, 45.0, 90.0, 140.0, 180.0);
+
+float land(vec2 p, Place place) {
+	float rolling = fbm(p / 900.0, 7);
+	float wide = fbm(p / 2600.0 + 5.0, 3);
+	float h = 0.0, depth = 0.0;
+	for (int b = 0; b < 7; b++) for (int l = 0; l < 5; l++) {
+		float w = place.share[b] * place.level[l];
+		if (w < 0.0005) continue;
+		h += w * (BASE[b * 5 + l] + ROLL[b * 5 + l] * (rolling + (b == VALLEY ? 0.6 : 0.3) * wide));
+	}
+	for (int l = 0; l < 5; l++) depth += place.level[l] * CANYON_DEPTH[l];
+	if (place.share[DESERT] > 0.001) {
+		vec2 bend = p + 90.0 * vec2(fbm(p / 420.0, 3), fbm(p / 420.0 + 7.0, 3));
+		float wave = fract(dot(bend, vec2(0.0052, 0.0021)) + 0.35 * noised(p / 700.0).x);
+		float dune = wave < 0.72 ? smoothstep(0.0, 0.72, wave) : 1.0 - smoothstep(0.72, 1.0, wave);
+		float field = smoothstep(-0.15, 0.35, fbm(p / 1500.0 + 12.0, 3));
+		float mesa = smoothstep(0.30, 0.36, fbm(p / 1300.0 + 60.0, 5));
+		h += place.share[DESERT] * (17.0 * dune * field + 75.0 * mesa * (1.0 + 0.2 * rolling));
+	}
+	if (place.share[CANYON] > 0.001) {
+		float cut = abs(fbm(p / 1500.0 + 23.0, 5));
+		float top = 1.0 + 0.45 * fbm(p / 1900.0 + 77.0, 4) + 0.06 * rolling;
+		h += place.share[CANYON] * depth * top * smoothstep(0.02, 0.17, cut);
+	}
+	if (place.share[WETLAND] > 0.001)
+		h += place.share[WETLAND] * (5.5 * fbm(p / 240.0, 4) + 3.0 * fbm(p / 900.0 + 9.0, 3));
+	return h;
+}
+
+// Takes the land down to the sea: a beach where it is low and soft, a cliff where it is not.
+float edges(vec2 p, float h, Place place, out float coast) {
+	coast = place.coast + 16.0 * fbm(p / 90.0 + 200.0, 4);
+	float cliffs = clamp(place.share[PINE] + place.share[SNOW] + place.share[CANYON], 0.0, 1.0);
+	cliffs *= smoothstep(-0.25, 0.10, fbm(p / 800.0 + 31.0, 3));
+	cliffs = max(cliffs, 0.8 * smoothstep(0.15, 0.4, fbm(p / 1400.0 + 47.0, 3)));
+	float reach = mix(260.0, 60.0, cliffs);
+	float shore = 1.5 + 0.022 * max(coast, 0.0) - 1.5 * smoothstep(40.0, 0.0, coast);
+	float ground = mix(min(h, shore), h, smoothstep(mix(20.0, 2.0, cliffs), reach, coast));
+	float bed = -34.0 * smoothstep(0.0, 420.0, -coast) - 0.035 * max(-coast, 0.0);
+	return coast > 0.0 ? ground : bed;
+}
+
+float nearest(vec2 p, vec4 a, vec4 b, out float along) {
+	vec2 ab = b.xy - a.xy;
+	along = clamp(dot(p - a.xy, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0);
+	return length(p - a.xy - ab * along);
+}
+
+float smooth_min(float a, float b, float k) {
+	float t = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - t * t * k * 0.25;
+}
+
+// How fast erosion lifts the ground here, 0 to about 1.
+float rising(vec2 p, Place place) {
+	float noise = fbm(p / 1500.0 + 70.0, 3);
+	float valley = 0.32 * smoothstep(0.55, 0.95, place.share[VALLEY]) * smoothstep(-0.25, 0.3, noise);
+	float own = max(0.95 * smoothstep(0.35, 0.95, place.share[PINE]) + 1.25 * smoothstep(0.35, 0.95, place.share[SNOW]), valley);
+	// Canyons, dunes, marshes and streets keep the shape that they have already.
+	float soft = 1.0 - 0.75 * clamp(place.share[CANYON] + place.share[DESERT] + place.share[WETLAND], 0.0, 1.0) - place.share[CITY];
+	float painted_lift = 0.30 * place.level[2] * smoothstep(-0.25, 0.3, noise) + 0.55 * place.level[3] + 1.15 * place.level[4];
+	float lift = own * place.level[0] + painted_lift * clamp(soft, 0.0, 1.0);
+	return lift * (0.8 + 0.5 * fbm(p / 1300.0 + 33.0, 4)) * smoothstep(30.0, 420.0, place.coast);
+}
+
+// A smooth curve through the coarse points.
+float eroded_at(vec2 p) {
+	float side = float(params.eroded_side);
+	vec2 grid = clamp((p + params.half_map) * side / (2.0 * params.half_map), vec2(1.0), vec2(side - 3.0));
+	ivec2 i = ivec2(grid);
+	vec4 wx = spline(grid.x - float(i.x)), wy = spline(grid.y - float(i.y));
+	float sum = 0.0;
+	for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++)
+		sum += wx[x] * wy[y] * eroded[(i.y + y - 1) * params.eroded_side + i.x + x - 1];
+	return sum;
+}
+
+void shape(ivec2 cell) {
+	int stride = params.size + 2;
+	vec2 p = params.corner + vec2(cell - 1) * params.spacing;
+	Place place = find_place(p);
+	float share[7] = place.share;
+	float h = land(p, place);
+
+	// Layers of hard rock in the canyons, bent a little so they are not perfectly level.
+	float rocky = smoothstep(0.35, 0.8, share[CANYON]);
+	float coast;
+	h = edges(p, h, place, coast);
+	bool land_here = h > -1.0;
+
+	// Rivers.
+	float bank = NONE, water = -NONE;
+	float level = 0.0, width = 1.0;
+	bool dry = false;
+	for (int i = 0; i < params.river_count; i++) {
+		float along;
+		float d = nearest(p, rivers[i].from, rivers[i].to, along);
+		vec2 here = mix(rivers[i].from.zw, rivers[i].to.zw, along);
+		if (d - here.y < bank) {
+			bank = d - here.y;
+			level = here.x;
+			width = here.y;
+			dry = rivers[i].info.x > 0.5;
+		}
+	}
+	if (bank < 900.0) {
+		float x = max(bank, 0.0);
+		float gentle = 0.02 * x + 0.00065 * x * x;
+		float steep = 0.09 * x + 0.0022 * x * x;
+		float walls = 0.04 * x + 1.9 * max(0.0, x - 26.0 - 22.0 * noised(p / 160.0).x);
+		float flat_land = 0.012 * x + 0.00022 * x * x;
+		float side = share[VALLEY] * gentle + (share[PINE] + share[SNOW]) * steep + share[CANYON] * walls
+				+ (share[WETLAND] + share[CITY] + share[DESERT]) * flat_land;
+		side *= 1.0 + 0.5 * noised(p / 210.0 + 4.0).x;
+		float lip = dry ? 0.0 : 0.7;
+		h = smooth_min(h, level + lip + side, 1.0 + min(12.0, x * 0.12));
+		// Hold the water in where the land beside it is lower.
+		if (land_here) h = mix(max(h, level + lip), h, smoothstep(6.0, 40.0, bank));
+		if (bank < 0.0) {
+			float t = clamp(1.0 + bank / width, 0.0, 1.0);
+			float deep = dry ? 1.6 : 1.2 + width * 0.11;
+			h = min(h, level + lip - (deep + lip) * (1.0 - t * t) - 0.5 * noised(p / 9.0).x * (1.0 - t));
+		}
+		if (!dry && bank < 60.0) water = level;
+	}
+	float layered = terraces(h + 9.0 * fbm(p / 260.0, 3), 24.0, 3.2) - 9.0 * fbm(p / 260.0, 3);
+	h = mix(h, layered, rocky * smoothstep(10.0, 45.0, bank) * smoothstep(20.0, 60.0, h) * smoothstep(20.0, 120.0, coast));
+
+	if (params.eroded_side > 0 && coast > 0.0) {
+		float change = eroded_at(p);
+		h += change * smoothstep(-2.0, 25.0, bank);
+		float crags = smoothstep(20.0, 140.0, change) * smoothstep(8.0, 60.0, bank);
+		h += crags * (5.0 * fbm(p / 46.0, 4) + 3.0 * abs(noised(p / 21.0).x));
+	}
+
+	// Streets in the city, on a grid turned a little so it does not look like a chessboard.
+	float street = NONE;
+	if (share[CITY] > 0.45) {
+		vec2 grid = mat2(0.974, 0.225, -0.225, 0.974) * p;
+		vec2 lines = abs(fract(grid / vec2(130.0, 100.0) + 0.5) - 0.5) * vec2(130.0, 100.0);
+		street = min(lines.x, lines.y) - 6.0;
+		if (bank < 25.0 || coast < 60.0) street = NONE;
+	}
+
+	// Hills and gaps made by hand.
+	for (int i = 0; i < params.road_count; i++) {
+		if (roads[i].info.z != RAISED && roads[i].info.z != LOWERED && roads[i].info.z != EVENED) continue;
+		if (coast < 0.0) break;
+		float along;
+		float part = nearest(p, roads[i].from, roads[i].to, along) / roads[i].from.w;
+		if (roads[i].info.z == LOWERED) {
+			float low = smooth_min(h, roads[i].from.z + 14.0 * fbm(p / 260.0, 3), 20.0);
+			h = mix(low, h, smoothstep(0.45, 1.0, part + 0.15 * noised(p / 170.0).x));
+			continue;
+		}
+		if (roads[i].info.z == EVENED) {
+			// A town: hills become low, but what is there can still be seen.
+			float even = roads[i].from.z + 0.12 * (h - roads[i].from.z);
+			h = mix(even, h, max(smoothstep(0.55, 1.0, part), smoothstep(60.0, 5.0, bank)));
+			if (coast < 60.0) h = min(h, max(1.5, coast * 0.1));
+			continue;
+		}
+		h += roads[i].from.z * smoothstep(1.0, 0.36, part + 0.10 * noised(p / 23.0).x) * smoothstep(4.0, 60.0, bank);
+	}
+
+	// Roads.
+	vec2 road = vec2(NONE);
+	float road_weight = 0.0, road_sum = 0.0, best = NONE, target = h;
+	for (int i = 0; i < params.road_count; i++) {
+		if (roads[i].info.z != 0.0) continue;
+		float along;
+		float d = nearest(p, roads[i].from, roads[i].to, along);
+		if (d > 90.0) continue;
+		vec2 here = mix(roads[i].from.zw, roads[i].to.zw, along);
+		float edge = d - here.y;
+		if (roads[i].info.y > 0.5) continue;
+		if (roads[i].info.x > 0.5) road.x = min(road.x, edge);
+		else road.y = min(road.y, edge);
+		float near = 1.0 / pow(max(d, 0.05), 5.0);
+		road_sum += here.x * near;
+		road_weight += near;
+		best = min(best, edge);
+	}
+	if (best < 80.0) {
+		target = road_sum / road_weight;
+		float reach = 5.0 + clamp(abs(h - target) * 1.7, 2.0, 60.0);
+		float levelled = mix(target, h, smoothstep(1.2, reach, best));
+		// Paved roads cross on a bridge, so their banks stop at the water.
+		bool crossing = !dry && road.x < road.y && target > level + 1.0;
+		h = crossing ? mix(h, levelled, smoothstep(-0.5, 3.0, bank)) : levelled;
+	}
+
+	// Small bumps everywhere except on roads and in water.
+	float rough = 0.35 * fbm(p / 14.0, 3) * smoothstep(0.0, 8.0, min(best, min(street, bank)));
+	h += rough;
+
+	int index = cell.y * stride + cell.x;
+	// Whole 64ths of a metre, which store much smaller.
+	heights[index] = round(h * 64.0) / 64.0;
+	around[index].biomes = vec4(share[0], share[1], share[2], share[3]);
+	around[index].more = vec4(share[4], share[5], share[6], water);
+	around[index].near = vec4(bank, road.x, road.y, street);
+}
+
+// ---------------------------------------------------------------- paint
+
+const int GRASS = 0, NEEDLES = 1, DIRT = 2, ROCK = 3, SAND = 4, RED_ROCK = 5, MUD = 6, SNOW_COVER = 7,
+		ASPHALT = 8, GRAVEL = 9, DRY_GRASS = 10, RUBBLE = 11, TEXTURES = 12;
+
+vec3 normal_at(ivec2 cell) {
+	int stride = params.size + 2;
+	int i = cell.y * stride + cell.x;
+	return normalize(vec3(heights[i - 1] - heights[i + 1], 2.0 * params.spacing, heights[i - stride] - heights[i + stride]));
+}
+
+void cover(inout float w[TEXTURES], int texture_id, float amount) {
+	amount = clamp(amount, 0.0, 1.0);
+	for (int i = 0; i < TEXTURES; i++) w[i] *= 1.0 - amount;
+	w[texture_id] += amount;
+}
+
+void paint(ivec2 point) {
+	ivec2 cell = point + 1;
+	int index = cell.y * (params.size + 2) + cell.x;
+	vec2 p = params.corner + vec2(point) * params.spacing;
+	float h = heights[index];
+	Around a = around[index];
+	vec3 n = normal_at(cell);
+	float steep = 1.0 - n.y;
+	float patches = fbm(p / 60.0, 4);
+	float fine = noised(p / 7.0).x;
+	float wide = fbm(p / 420.0 + 50.0, 4);
+
+	float w[TEXTURES];
+	for (int i = 0; i < TEXTURES; i++) w[i] = 0.0;
+	w[GRASS] = a.biomes.x;
+	w[NEEDLES] = a.biomes.y;
+	w[SAND] = a.biomes.z;
+	w[RED_ROCK] = a.biomes.w * 0.45;
+	w[SAND] += a.biomes.w * 0.25;
+	w[DRY_GRASS] = a.biomes.w * 0.3;
+	w[GRASS] += a.more.x * 0.7;
+	w[MUD] += a.more.x * 0.3;
+	w[SNOW_COVER] = a.more.y;
+	w[RUBBLE] = a.more.z * 0.45;
+	w[GRASS] += a.more.z * 0.55;
+
+	float green = a.biomes.x + a.more.x + a.more.z;
+	cover(w, DIRT, a.biomes.x * smoothstep(0.24, 0.50, patches + 0.12 * fine) * 0.6);
+	cover(w, DRY_GRASS, a.biomes.x * smoothstep(0.18, 0.45, 0.8 * wide + 0.3 * fbm(p / 90.0 + 40.0, 3)) * 0.55);
+	cover(w, GRASS, a.biomes.y * smoothstep(0.0, 0.3, wide + 0.4 * patches) * smoothstep(420.0, 250.0, h) * 0.8);
+	cover(w, RUBBLE, a.more.z * smoothstep(0.02, 0.2, patches) * 0.9);
+	cover(w, MUD, a.more.x * smoothstep(1.3, 0.1, h + fine) * 0.95);
+	cover(w, DRY_GRASS, a.biomes.w * smoothstep(-0.05, 0.25, wide + 0.4 * patches) * smoothstep(0.12, 0.04, steep) * 0.9);
+	cover(w, DRY_GRASS, a.biomes.z * smoothstep(0.3, 0.45, patches + 0.3 * wide) * 0.8);
+	cover(w, RED_ROCK, a.biomes.z * smoothstep(0.10, 0.24, steep));
+	cover(w, RED_ROCK, a.biomes.w * smoothstep(0.05, 0.16, steep + 0.03 * fine));
+
+	// Snow line in the mountains, and bare rock on steep ground.
+	float cold = a.biomes.y + a.more.y;
+	cover(w, SNOW_COVER, cold * smoothstep(400.0, 520.0, h + 90.0 * wide + 14.0 * fine));
+	cover(w, ROCK, (green + a.biomes.y) * smoothstep(0.13, 0.24, steep + 0.05 * fine));
+	cover(w, ROCK, a.more.y * smoothstep(0.34, 0.50, steep + 0.10 * fine + 0.10 * patches));
+
+	// Beaches, river banks and beds.
+	cover(w, SAND, smoothstep(3.6, 1.6, h + 0.8 * fine) * (1.0 - a.more.x) * step(100.0, a.near.x));
+	cover(w, SAND, smoothstep(0.5, -1.5, h));
+	float at_river = smoothstep(7.0 + 4.0 * fine, 0.5, a.near.x);
+	bool dry_bed = a.more.w < -1000.0;
+	cover(w, dry_bed ? SAND : (a.more.x > 0.5 ? MUD : GRAVEL), at_river * 0.95);
+
+	// Roads, with nature creeping in from the sides.
+	cover(w, DIRT, smoothstep(2.6 + fine, 0.0, a.near.z) * 0.92);
+	cover(w, GRAVEL, smoothstep(0.5, -1.0, a.near.z) * smoothstep(0.05, 0.3, noised(p / 23.0).x) * 0.7);
+	cover(w, GRAVEL, smoothstep(3.5, 0.5, a.near.y + fine) * 0.7);
+	cover(w, ASPHALT, smoothstep(0.6, -0.8, a.near.y));
+	float worn = smoothstep(0.1, 0.4, fbm(p / 26.0 + 3.0, 3) + 0.12 * fine);
+	cover(w, ASPHALT, smoothstep(1.0, -1.0, a.near.w) * (1.0 - 0.75 * worn));
+
+	int first = 0, second = 0;
+	for (int i = 1; i < TEXTURES; i++) if (w[i] > w[first]) first = i;
+	second = first == 0 ? 1 : 0;
+	for (int i = 0; i < TEXTURES; i++) if (i != first && w[i] > w[second]) second = i;
+	float share = w[second] / max(w[first] + w[second], 0.001);
+	// The lower number is always the base, so neighbours blend instead of flickering.
+	int base = min(first, second), over = max(first, second);
+	float blend = base == first ? share : 1.0 - share;
+	control[point.y * params.size + point.x] = uint(base) << 27 | uint(over) << 22
+			| (uint(clamp(blend, 0.0, 1.0) * 15.0 + 0.5) * 17u) << 14;
+
+	// Broad colour changes. White is unchanged.
+	vec3 colour = vec3(1.0);
+	colour *= mix(vec3(0.86, 0.93, 0.80), vec3(1.0, 1.0, 0.92), smoothstep(-0.35, 0.35, wide));
+	colour = mix(colour, colour * vec3(0.80, 0.86, 0.72), a.biomes.y * 0.8);
+	colour = mix(colour, vec3(1.0), clamp(w[SNOW_COVER] + a.biomes.z, 0.0, 1.0));
+	colour *= 1.0 + 0.10 * patches;
+	// Cold grey rock without moss in the high mountains.
+	colour = mix(colour, vec3(0.80, 0.76, 0.90), max(a.more.y, a.biomes.y * smoothstep(300.0, 480.0, h)) * w[ROCK]);
+	float strata = 0.5 + 0.5 * sin(h * 0.42 + 2.0 * fbm(p / 300.0, 3) + 1.4 * sin(h * 0.13));
+	colour *= mix(vec3(1.0), mix(vec3(1.0, 0.86, 0.74), vec3(0.86, 0.72, 0.66), strata), w[RED_ROCK]);
+	float wet = max(smoothstep(4.0, 0.0, a.near.x) * (dry_bed ? 0.0 : 1.0), smoothstep(1.2, 0.0, h));
+	colour *= 1.0 - 0.3 * wet;
+	float roughness = mix(0.5, 0.22, wet);
+	uvec4 c = uvec4(clamp(vec4(colour, roughness), 0.0, 1.0) * 63.0 + 0.5) * 4u + 1u;
+	tint[point.y * params.size + point.x] = c.r | c.g << 8 | c.b << 16 | c.a << 24;
+}
+
+// ---------------------------------------------------------------- scatter
+
+// Keep in step with TYPES in scatter_types.gd.
+const int OAK = 1, BIRCH = 2, PINE_TREE = 3, SNOW_PINE = 4, DEAD_TREE = 5, WILLOW = 6, PALM = 7, CACTUS = 8,
+		BUSH = 9, DRY_BUSH = 10, REEDS = 11, BOULDER = 12, SLAB = 13, RED_BOULDER = 14, SNOW_BOULDER = 15, FERN = 16;
+
+int pick(float r, int a, float share_a, int b, float share_b, int c) {
+	return r < share_a ? a : (r < share_a + share_b ? b : c);
+}
+
+void place(ivec2 cell, int layer) {
+	const float CELL = 8.0;
+	int cells = int(float(params.size) * params.spacing / CELL);
+	ivec2 world_cell = ivec2(round(params.corner / CELL)) + cell;
+	uint salt = 100u + uint(layer) * 10u;
+	vec2 offset = vec2(hash1(world_cell, salt), hash1(world_cell, salt + 1u)) * CELL;
+	vec2 p = params.corner + vec2(cell) * CELL + offset;
+	int out_index = layer * cells * cells + cell.y * cells + cell.x;
+	scatter[out_index] = vec4(0.0);
+
+	vec2 grid = (p - params.corner) / params.spacing;
+	ivec2 i = min(ivec2(grid), ivec2(params.size - 1));
+	vec2 f = grid - vec2(i);
+	int stride = params.size + 2, index = (i.y + 1) * stride + i.x + 1;
+	float h = mix(mix(heights[index], heights[index + 1], f.x), mix(heights[index + stride], heights[index + stride + 1], f.x), f.y);
+	Around a = around[index];
+	vec3 n = normal_at(i + 1);
+	float steep = 1.0 - n.y;
+	float chance = hash1(world_cell, salt + 2u), kind = hash1(world_cell, salt + 3u);
+	float size = (layer == 0 ? 0.95 : 0.75) + (layer == 0 ? 0.75 : 0.55) * hash1(world_cell, salt + 4u);
+	float groves = fbm(p / 170.0 + 300.0, 4) + 0.35 * fbm(p / 1100.0 + 20.0, 3);
+	float road = min(min(a.near.y, a.near.w), a.near.z);
+	float water_gap = a.near.x;
+	bool dry_bed = a.more.w < -1000.0;
+
+	// The strongest biome decides, with a little chance so borders mix.
+	float shares[7] = float[7](a.biomes.x, a.biomes.y, a.biomes.z, a.biomes.w, a.more.x, a.more.y, a.more.z);
+	float roll = hash1(world_cell, salt + 5u);
+	int biome = 0;
+	for (int b = 0; b < 7; b++) { if (roll < shares[b]) { biome = b; break; } roll -= shares[b]; biome = b; }
+
+	for (int k = 0; k < params.road_count; k++) {
+		float along;
+		if (roads[k].info.z == CLEARED && nearest(p, roads[k].from, roads[k].to, along) < roads[k].from.w) return;
+	}
+
+	int type = 0;
+	float density = 0.0;
+	if (layer == 0) { // trees
+		if (road < 4.0 || water_gap < 3.0) return;
+		if (biome == VALLEY) {
+			density = 0.05 + 0.80 * smoothstep(-0.02, 0.26, groves);
+			density = max(density, 0.45 * smoothstep(34.0, 8.0, water_gap));
+			type = pick(kind, OAK, 0.62, BIRCH, 0.30, PINE_TREE);
+		} else if (biome == PINE) {
+			density = 0.18 + 0.72 * smoothstep(-0.25, 0.15, groves);
+			density *= smoothstep(620.0, 470.0, h);
+			type = h > 400.0 + 60.0 * kind ? SNOW_PINE : pick(kind, PINE_TREE, 0.93, DEAD_TREE, 0.03, BIRCH);
+		} else if (biome == DESERT) {
+			density = 0.018 + 0.03 * smoothstep(0.1, 0.4, groves);
+			type = pick(kind, CACTUS, 0.62, DEAD_TREE, 0.18, PALM);
+			if (dry_bed && water_gap < 60.0) density *= 2.5;
+		} else if (biome == CANYON) {
+			density = 0.02 + 0.05 * smoothstep(0.1, 0.4, groves);
+			density = max(density, 0.30 * smoothstep(40.0, 8.0, water_gap) * (dry_bed ? 0.0 : 1.0));
+			type = pick(kind, DEAD_TREE, 0.3, PINE_TREE, 0.4, CACTUS);
+		} else if (biome == WETLAND) {
+			density = (0.08 + 0.45 * smoothstep(0.0, 0.3, groves)) * smoothstep(-0.7, 0.4, h);
+			type = pick(kind, WILLOW, 0.68, DEAD_TREE, 0.12, BIRCH);
+		} else if (biome == SNOW) {
+			density = 0.05 + 0.5 * smoothstep(-0.05, 0.25, groves);
+			density *= smoothstep(760.0, 560.0, h);
+			type = pick(kind, SNOW_PINE, 0.95, DEAD_TREE, 0.05, SNOW_PINE);
+		} else {
+			density = 0.10 + 0.32 * smoothstep(-0.1, 0.25, groves);
+			type = pick(kind, OAK, 0.65, BIRCH, 0.3, DEAD_TREE);
+		}
+		density *= smoothstep(0.30, 0.16, steep);
+		if (type == PINE_TREE || type == SNOW_PINE) size *= 1.15;
+	} else { // rocks and bushes
+		if (road < 1.5) return;
+		float rocky = smoothstep(0.08, 0.25, steep);
+		bool rock = kind < mix(0.18, 0.8, rocky);
+		float r = fract(kind * 7.31);
+		if (biome == VALLEY || biome == CITY) {
+			density = 0.13 + 0.4 * smoothstep(0.0, 0.3, groves);
+			type = rock ? (r < 0.5 ? BOULDER : SLAB) : (r < 0.7 ? BUSH : FERN);
+		} else if (biome == PINE) {
+			density = 0.30;
+			type = rock ? (r < 0.6 ? BOULDER : SLAB) : (r < 0.75 ? FERN : BUSH);
+			if (h > 430.0) type = SNOW_BOULDER;
+		} else if (biome == DESERT) {
+			density = 0.05 + 0.08 * smoothstep(0.1, 0.4, groves);
+			type = rock ? RED_BOULDER : DRY_BUSH;
+		} else if (biome == CANYON) {
+			density = 0.16;
+			type = r < 0.6 || rock ? RED_BOULDER : DRY_BUSH;
+		} else if (biome == WETLAND) {
+			density = 0.55 * smoothstep(0.0, 0.25, groves + 0.15);
+			type = h < 1.6 ? REEDS : (r < 0.6 ? BUSH : FERN);
+			if (h < -0.8) density = 0.0;
+		} else {
+			density = 0.09;
+			type = SNOW_BOULDER;
+		}
+		if (water_gap < 9.0 && !dry_bed && biome != WETLAND) {
+			density = 0.55;
+			type = water_gap < 1.0 ? (r < 0.75 ? BOULDER : 0) : (r < 0.35 ? BOULDER : (r < 0.8 ? REEDS : BUSH));
+			if (biome == CANYON && type == BOULDER) type = RED_BOULDER;
+			if (water_gap < -2.0) density = 0.05;
+		}
+		density *= smoothstep(0.55, 0.38, steep);
+		size *= type >= BOULDER && type <= SNOW_BOULDER ? 0.6 + 1.5 * pow(hash1(world_cell, salt + 6u), 5.0) : 1.0;
+	}
+	if (h < 0.4 && biome != WETLAND && water_gap > 9.0) return; // under the sea
+	if (h < -0.8 || chance > density || type == 0) return;
+	// Trees and rocks sink a little into slopes, so nothing floats on the downhill side.
+	scatter[out_index] = vec4(p, h - 0.05 - steep * 0.9 * size, float(type) + clamp(size / 3.0, 0.0, 0.999));
+}
+
+void main() {
+	ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+	if (params.mode == PASS_SHAPE) {
+		if (all(lessThan(cell, ivec2(params.size + 2)))) shape(cell);
+	} else if (params.mode == PASS_PAINT) {
+		if (all(lessThan(cell, ivec2(params.size)))) paint(cell);
+	} else if (params.mode == PASS_RISING) {
+		if (any(greaterThanEqual(cell, ivec2(params.size)))) return;
+		vec2 p = params.corner + vec2(cell) * params.spacing;
+		int index = (cell.y + 1) * (params.size + 2) + cell.x + 1;
+		Place place = find_place(p);
+		bool still = heights[index] < 0.0 || around[index].near.x < 4.0;
+		control[cell.y * params.size + cell.x] = floatBitsToUint(still ? 0.0 : max(rising(p, place), 0.0));
+	} else {
+		int cells = int(float(params.size) * params.spacing / 8.0);
+		if (all(lessThan(cell, ivec2(cells)))) { place(cell, 0); place(cell, 1); }
+	}
+}

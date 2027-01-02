@@ -1,0 +1,90 @@
+#version 450
+// Softens the painting of the map: how much of each biome and of each rough height there
+// is around every painted square, and how far away the coast is. build_map.gd runs it once.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// 0 sea, 1 land without a biome, 2 to 8 the biomes. Rough height in the next byte, 0 to 4.
+layout(set = 0, binding = 0, std430) restrict readonly buffer Cells { uint cells[]; };
+layout(set = 0, binding = 1, std430) restrict buffer Coast { float coast[]; };
+
+struct Painted {
+	uvec4 a; // pairs of shares: valley, pine, desert, canyon, wetland, snow, city, no height
+	uvec2 b; // flat, rolling hills, high hills, mountains
+	float coast; // metres to the sea, below 0 in the sea
+	float pad;
+};
+layout(set = 0, binding = 2, std430) restrict writeonly buffer Result { Painted result[]; };
+
+layout(push_constant, std430) uniform Params {
+	int side;
+	float cell; // metres
+	int mode; // 0: coast, 1: everything
+	int pad;
+} params;
+
+const int COAST_REACH = 20;
+const int BIOME_REACH = 9;
+const float BIOME_SOFT = 3.5;
+// Heights change over a longer way, so that hills do not start with a wall.
+const int HEIGHT_REACH = 32;
+const float HEIGHT_SOFT = 13.0;
+
+uint at(ivec2 c) {
+	if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, ivec2(params.side)))) return 0u;
+	return cells[c.y * params.side + c.x];
+}
+
+float find_coast(ivec2 c) {
+	bool here = (at(c) & 255u) > 0u;
+	float best = float(COAST_REACH);
+	for (int y = -COAST_REACH; y <= COAST_REACH; y++) for (int x = -COAST_REACH; x <= COAST_REACH; x++)
+		if (((at(c + ivec2(x, y)) & 255u) > 0u) != here) best = min(best, length(vec2(x, y)) - 0.5);
+	return (here ? best : -best) * params.cell;
+}
+
+void main() {
+	ivec2 c = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(c, ivec2(params.side)))) return;
+	int i = c.y * params.side + c.x;
+	if (params.mode == 0) {
+		coast[i] = find_coast(c);
+		return;
+	}
+	float biomes[8];
+	float levels[5];
+	for (int k = 0; k < 8; k++) biomes[k] = 0.0;
+	for (int k = 0; k < 5; k++) levels[k] = 0.0;
+	float all_biomes = 0.0, all_levels = 0.0;
+	for (int y = -BIOME_REACH; y <= BIOME_REACH; y++) for (int x = -BIOME_REACH; x <= BIOME_REACH; x++) {
+		uint v = at(c + ivec2(x, y)) & 255u;
+		if (v == 0u) continue;
+		float w = exp(-0.5 * float(x * x + y * y) / (BIOME_SOFT * BIOME_SOFT));
+		biomes[v <= 2u ? 0 : int(v) - 2] += w; // land without a biome is a green valley
+		all_biomes += w;
+	}
+	for (int y = -HEIGHT_REACH; y <= HEIGHT_REACH; y += 2) for (int x = -HEIGHT_REACH; x <= HEIGHT_REACH; x += 2) {
+		uint v = at(c + ivec2(x, y));
+		if ((v & 255u) == 0u) continue;
+		float w = exp(-0.5 * float(x * x + y * y) / (HEIGHT_SOFT * HEIGHT_SOFT));
+		levels[min(v >> 8, 4u)] += w;
+		all_levels += w;
+	}
+	if (all_biomes == 0.0) { biomes[0] = 1.0; all_biomes = 1.0; }
+	if (all_levels == 0.0) { levels[1] = 1.0; all_levels = 1.0; }
+	for (int k = 0; k < 8; k++) biomes[k] /= all_biomes;
+	for (int k = 0; k < 5; k++) levels[k] /= all_levels;
+
+	float smooth_coast = 0.0, sum = 0.0;
+	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+		ivec2 other = clamp(c + ivec2(x, y), ivec2(0), ivec2(params.side - 1));
+		float w = exp(-0.5 * float(x * x + y * y) / 1.2);
+		smooth_coast += w * coast[other.y * params.side + other.x];
+		sum += w;
+	}
+	result[i].a = uvec4(packUnorm2x16(vec2(biomes[0], biomes[1])), packUnorm2x16(vec2(biomes[2], biomes[3])),
+			packUnorm2x16(vec2(biomes[4], biomes[5])), packUnorm2x16(vec2(biomes[6], levels[0])));
+	result[i].b = uvec2(packUnorm2x16(vec2(levels[1], levels[2])), packUnorm2x16(vec2(levels[3], levels[4])));
+	result[i].coast = smooth_coast / sum;
+	result[i].pad = 0.0;
+}
