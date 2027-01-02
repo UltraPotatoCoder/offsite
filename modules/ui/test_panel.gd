@@ -56,6 +56,8 @@ func _rebuild() -> void:
 				var button := Button.new()
 				button.text = entry["label"]
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				# Small enough for the whole list to fit on the screen.
+				button.add_theme_font_size_override("font_size", 15)
 				button.pressed.connect(entry["action"])
 				grid.add_child(button)
 

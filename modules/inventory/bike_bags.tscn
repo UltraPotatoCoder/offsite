@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/inventory/bike_bags.gd" id="1"]
+[ext_resource type="Script" path="res://modules/inventory/bag_data.gd" id="2"]
+[ext_resource type="Resource" path="res://modules/inventory/bags/side_bag.tres" id="3"]
+[ext_resource type="Resource" path="res://modules/inventory/bags/rear_roll.tres" id="4"]
+[ext_resource type="Script" path="res://modules/core/interactable.gd" id="5"]
+
+[sub_resource type="StandardMaterial3D" id="canvas"]
+albedo_color = Color(0.42, 0.353, 0.243, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="leather"]
+albedo_color = Color(0.29, 0.2, 0.137, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="side"]
+material = SubResource("canvas")
+size = Vector3(0.16, 0.3, 0.42)
+
+[sub_resource type="BoxMesh" id="lid"]
+material = SubResource("leather")
+size = Vector3(0.18, 0.06, 0.44)
+
+[sub_resource type="BoxMesh" id="strap"]
+material = SubResource("leather")
+size = Vector3(0.17, 0.31, 0.03)
+
+[sub_resource type="CylinderMesh" id="roll"]
+material = SubResource("canvas")
+top_radius = 0.1
+bottom_radius = 0.1
+height = 0.52
+radial_segments = 10
+rings = 1
+
+[sub_resource type="CylinderMesh" id="roll_strap"]
+material = SubResource("leather")
+top_radius = 0.106
+bottom_radius = 0.106
+height = 0.03
+radial_segments = 10
+rings = 1
+
+[sub_resource type="SphereShape3D" id="reach"]
+radius = 1.3
+
+[node name="BikeBags" type="Node3D"]
+script = ExtResource("1")
+bags = Array[ExtResource("2")]([ExtResource("3"), ExtResource("3"), ExtResource("4")])
+
+[node name="Left" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 0.74, 0.64)
+mesh = SubResource("side")
+
+[node name="Lid" type="MeshInstance3D" parent="Left"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0)
+mesh = SubResource("lid")
+
+[node name="StrapFront" type="MeshInstance3D" parent="Left"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.11)
+mesh = SubResource("strap")
+
+[node name="StrapBack" type="MeshInstance3D" parent="Left"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.11)
+mesh = SubResource("strap")
+
+[node name="Right" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.74, 0.64)
+mesh = SubResource("side")
+
+[node name="Lid" type="MeshInstance3D" parent="Right"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0)
+mesh = SubResource("lid")
+
+[node name="StrapFront" type="MeshInstance3D" parent="Right"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.11)
+mesh = SubResource("strap")
+
+[node name="StrapBack" type="MeshInstance3D" parent="Right"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.11)
+mesh = SubResource("strap")
+
+[node name="Roll" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 1.11, 0.82)
+mesh = SubResource("roll")
+
+[node name="StrapLeft" type="MeshInstance3D" parent="Roll"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+mesh = SubResource("roll_strap")
+
+[node name="StrapRight" type="MeshInstance3D" parent="Roll"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.13, 0)
+mesh = SubResource("roll_strap")
+
+[node name="Handle" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0.9)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("5")
+text = "Open bags"
+prompt_position = Vector3(0, 0.6, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Handle"]
+shape = SubResource("reach")

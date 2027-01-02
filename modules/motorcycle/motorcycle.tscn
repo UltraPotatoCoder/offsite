@@ -41,7 +41,7 @@ collision_mask = 0
 monitoring = false
 script = ExtResource("4")
 text = "Ride"
-prompt_position = Vector3(0, 1.75, 0)
+prompt_position = Vector3(0, 1.75, -0.3)
 
 [node name="Shape" type="CollisionShape3D" parent="Reach"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)

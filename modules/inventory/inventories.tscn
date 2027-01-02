@@ -1,0 +1,103 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/inventory/inventories.gd" id="1"]
+[ext_resource type="Script" path="res://modules/inventory/inventory_screen.gd" id="2"]
+[ext_resource type="Theme" path="res://modules/ui/theme.tres" id="3"]
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+content_margin_left = 20.0
+content_margin_top = 14.0
+content_margin_right = 20.0
+content_margin_bottom = 20.0
+bg_color = Color(0.09, 0.11, 0.1, 0.92)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="Inventories" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Screen" type="CanvasLayer" parent="."]
+script = ExtResource("2")
+
+[node name="Window" type="Control" parent="Screen"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("3")
+
+[node name="Background" type="ColorRect" parent="Screen/Window"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.35)
+
+[node name="Center" type="CenterContainer" parent="Screen/Window"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Columns" type="HBoxContainer" parent="Screen/Window/Center"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 32
+
+[node name="MyPanel" type="PanelContainer" parent="Screen/Window/Center/Columns"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Mine" type="VBoxContainer" parent="Screen/Window/Center/Columns/MyPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TheirPanel" type="PanelContainer" parent="Screen/Window/Center/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Theirs" type="VBoxContainer" parent="Screen/Window/Center/Columns/TheirPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Hint" type="Label" parent="Screen/Window"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -48.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+text = "Drag to move, drag outside to drop, Shift + click to send across, right click to split, Tab to close"
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="Screen"]
+visible = false
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -130.0
+offset_bottom = -94.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme = ExtResource("3")
+horizontal_alignment = 1

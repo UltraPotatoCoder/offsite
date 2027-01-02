@@ -4,7 +4,7 @@ Riding, parts, paint and the dashboard.
 
 Part of: Player side.
 
-Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb, a wall and a pond. The basic bike is here. Step 3 adds luggage, fuel, the dashboard and different grip per ground.
+Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb, a wall and a pond. The basic bike is here. Step 3 adds fuel, the dashboard and different grip per ground.
 
 ## Controls
 
@@ -34,6 +34,8 @@ for bike: Motorcycle in get_tree().get_nodes_in_group(Motorcycle.GROUP):
 
 5. For water, set `Motorcycle.water_height` to a function that takes a position and returns the height of the surface there, as `game/level.gd` does. Water up to `wading_depth` slows the bike. Deeper water stops it, and a bike that ends up in it goes back to the last dry spot.
 6. For the ground, set `Motorcycle.ground_kind` to a function that takes a position and returns the number of the terrain texture there. Without it the back wheel never wobbles.
+
+7. To put luggage on it, call `attach(node)` on every PC, as `game/level.gd` does with the bags.
 
 The F1 test menu has "Bring a bike to me".
 

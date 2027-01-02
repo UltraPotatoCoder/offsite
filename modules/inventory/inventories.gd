@@ -1,0 +1,312 @@
+class_name Inventories
+extends Node3D
+## Everything that is carried: each player's backpack, the bags on each bike, and what
+## lies on the ground. Put inventories.tscn in a level, and see game/level.gd for the rest.
+##
+## Only the host changes anything. A player asks, the host checks and does it, and then
+## sends the result to everybody. So when two players grab the same item, the first one gets
+## it and the second request no longer fits what is in that slot.
+##
+## A holder is a player or a bike. It has one or more bags, and a slot in them is a
+## Vector2i: which bag, and which slot.
+
+signal changed(holder: String)
+## A short message for the player on this PC.
+signal told(text: String)
+
+const BACKPACK := preload("res://modules/inventory/bags/small_backpack.tres")
+## How far away somebody can still use a bag or an item, in metres.
+const REACH := 4.0
+
+## Finds the player with a peer id, or null. The level sets it.
+var player_of := Callable()
+
+var _bags: Dictionary[String, Array] = {}
+## Where the bags of each bike are.
+var _places: Dictionary[String, Node3D] = {}
+var _dropped: Dictionary[int, DroppedItem] = {}
+var _next_number := 1
+
+@onready var _screen: InventoryScreen = $Screen
+
+
+func _ready() -> void:
+	_screen.setup(self)
+	Events.session_started.connect(_on_session_started)
+	Events.player_joined.connect(_on_player_joined)
+	Events.player_left.connect(_on_player_left)
+	for item in Items.all_items():
+		var count := mini(item.max_stack, 5)
+		TestMenu.add_button(self, "Items", "%d %s" % [count, item.display_name],
+				func() -> void: _ask_to_give.rpc_id(1, item.id, count))
+
+
+## Call it on every PC, with the same name on each.
+func add_bike(bike_name: String, bags: BikeBags) -> void:
+	var holder := "bike_" + bike_name
+	_places[holder] = bags
+	bags.opened.connect(func() -> void: _screen.open(holder))
+	if multiplayer.is_server():
+		_add_holder(holder, bags.bags)
+
+
+func my_holder() -> String:
+	return _holder_of(multiplayer.get_unique_id())
+
+
+func bags_of(holder: String) -> Array[Bag]:
+	var found: Array[Bag] = []
+	found.assign(_bags.get(holder, []))
+	return found
+
+
+## Whether the player can use these bags from where they are now.
+func can_reach(peer_id: int, holder: String) -> bool:
+	if holder == _holder_of(peer_id):
+		return true
+	return _places.has(holder) and _is_near(peer_id, _places[holder].global_position)
+
+
+## Gives a holder another bag in place of one it has, with everything that was in it.
+## Returns false and changes nothing when that does not fit. Only for the host.
+func change_bag(holder: String, index: int, kind: BagData) -> bool:
+	var before: Bag = _bags[holder][index]
+	var after := Bag.new(kind)
+	for slot in before.items.size():
+		if before.is_free(slot):
+			continue
+		var left := after.add(before.items[slot], before.counts[slot], true)
+		if after.add(before.items[slot], left, false) > 0:
+			return false
+	_bags[holder][index] = after
+	_share(holder)
+	return true
+
+
+# --- Asking the host ----------------------------------------------------------------
+# [param item] is what the player saw in the slot. If it has changed, nothing happens.
+
+func move(holder: String, at: Vector2i, item: StringName, count: int, to_holder: String, to: Vector2i) -> void:
+	_ask_to_move.rpc_id(1, holder, at, item, count, to_holder, to)
+
+
+## Moves a whole slot to wherever there is room.
+func send(holder: String, at: Vector2i, item: StringName, to_holder: String) -> void:
+	_ask_to_send.rpc_id(1, holder, at, item, to_holder)
+
+
+## Puts items on the ground in front of the player.
+func drop(holder: String, at: Vector2i, item: StringName, count: int) -> void:
+	var player: Node3D = player_of.call(multiplayer.get_unique_id())
+	if player != null:
+		# Worked out here, because the host only has solid ground around its own player.
+		var ahead := -player.global_basis.z * 0.9 + player.global_basis.x * randf_range(-0.3, 0.3)
+		_ask_to_drop.rpc_id(1, holder, at, item, count, _ground_below(player.global_position + ahead))
+
+
+# --- On the host --------------------------------------------------------------------
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_move(holder: String, at: Vector2i, item: StringName, count: int, to_holder: String, to: Vector2i) -> void:
+	var from_bag := _bag_with(holder, at, item)
+	var to_bag := _usable_bag(to_holder, to)
+	if from_bag == null or to_bag == null or count <= 0 or (from_bag == to_bag and at == to):
+		return
+	count = mini(count, from_bag.counts[at.y])
+	if to_bag.is_free(to.y) or to_bag.items[to.y] == item:
+		from_bag.take(at.y, to_bag.put(to.y, item, count))
+	elif count == from_bag.counts[at.y]:
+		# A different item: they change places.
+		from_bag.items[at.y] = to_bag.items[to.y]
+		from_bag.counts[at.y] = to_bag.counts[to.y]
+		to_bag.items[to.y] = item
+		to_bag.counts[to.y] = count
+	_share(holder)
+	if to_holder != holder:
+		_share(to_holder)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_send(holder: String, at: Vector2i, item: StringName, to_holder: String) -> void:
+	var bag := _bag_with(holder, at, item)
+	var peer_id := multiplayer.get_remote_sender_id()
+	if bag == null or holder == to_holder or not can_reach(peer_id, to_holder):
+		return
+	var count := bag.counts[at.y]
+	var left := _add(to_holder, item, count)
+	bag.take(at.y, count - left)
+	_share(holder)
+	_share(to_holder)
+	if left > 0:
+		_tell.rpc_id(peer_id, "No room for more")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_drop(holder: String, at: Vector2i, item: StringName, count: int, place: Vector3) -> void:
+	var bag := _bag_with(holder, at, item)
+	if bag == null or count <= 0 or not _is_near(multiplayer.get_remote_sender_id(), place):
+		return
+	count = mini(count, bag.counts[at.y])
+	bag.take(at.y, count)
+	_share(holder)
+	_lay_down(item, count, place)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_pick_up(number: int) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not _dropped.has(number):
+		return
+	var thing := _dropped[number]
+	var holder := _holder_of(peer_id)
+	if not _bags.has(holder) or not _is_near(peer_id, thing.global_position):
+		return
+	var left := _add(holder, thing.item, thing.count)
+	if left < thing.count:
+		_share(holder)
+		if left == 0:
+			_remove_dropped.rpc(number)
+		else:
+			_show_dropped.rpc(number, thing.item, left, thing.global_position)
+	if left > 0:
+		_tell.rpc_id(peer_id, "Your backpack is full")
+
+
+## Only for the test menu.
+@rpc("any_peer", "call_local", "reliable")
+func _ask_to_give(item: StringName, count: int) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	var holder := _holder_of(peer_id)
+	if not multiplayer.is_server() or not OS.is_debug_build() or not _bags.has(holder) or not Items.has_item(item):
+		return
+	if _add(holder, item, count) > 0:
+		_tell.rpc_id(peer_id, "Your backpack is full")
+	_share(holder)
+
+
+## From somebody who just joined.
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_for_everything() -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	for holder in _bags:
+		_receive_bags.rpc_id(peer_id, holder, _to_values(holder))
+	for number in _dropped:
+		var thing := _dropped[number]
+		_show_dropped.rpc_id(peer_id, number, thing.item, thing.count, thing.global_position)
+
+
+## The bag a player may use now, or null.
+func _usable_bag(holder: String, at: Vector2i) -> Bag:
+	if not multiplayer.is_server() or not can_reach(multiplayer.get_remote_sender_id(), holder):
+		return null
+	var bags := bags_of(holder)
+	if at.x < 0 or at.x >= bags.size() or not bags[at.x].has_slot(at.y):
+		return null
+	return bags[at.x]
+
+
+## The same, but only while the slot still has this item.
+func _bag_with(holder: String, at: Vector2i, item: StringName) -> Bag:
+	var bag := _usable_bag(holder, at)
+	return bag if bag != null and not bag.is_free(at.y) and bag.items[at.y] == item else null
+
+
+## Returns how many did not fit.
+func _add(holder: String, item: StringName, count: int) -> int:
+	for only_to_same: bool in [true, false]:
+		for bag in bags_of(holder):
+			count = bag.add(item, count, only_to_same)
+	return count
+
+
+func _add_holder(holder: String, kinds: Array[BagData]) -> void:
+	_bags[holder] = kinds.map(func(kind: BagData) -> Bag: return Bag.new(kind))
+	_share(holder)
+
+
+func _share(holder: String) -> void:
+	_receive_bags.rpc(holder, _to_values(holder))
+	changed.emit(holder)
+
+
+func _to_values(holder: String) -> Array:
+	return bags_of(holder).map(func(bag: Bag) -> Array: return bag.to_values())
+
+
+func _lay_down(item: StringName, count: int, place: Vector3) -> void:
+	_show_dropped.rpc(_next_number, item, count, place)
+	_next_number += 1
+
+
+func _is_near(peer_id: int, place: Vector3) -> bool:
+	var player: Node3D = player_of.call(peer_id)
+	return player != null and player.global_position.distance_to(place) < REACH
+
+
+func _holder_of(peer_id: int) -> String:
+	return "player_%d" % peer_id
+
+
+func _ground_below(place: Vector3) -> Vector3:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			place + Vector3.UP * 1.0, place + Vector3.DOWN * 2.5, 1))
+	return hit.get("position", place)
+
+
+func _on_session_started(is_host: bool) -> void:
+	if is_host:
+		_on_player_joined(1)
+	else:
+		_ask_for_everything.rpc_id(1)
+
+
+func _on_player_joined(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_add_holder(_holder_of(peer_id), [BACKPACK])
+
+
+## Whoever leaves puts down what they had, so that it is not lost for the others.
+func _on_player_left(peer_id: int) -> void:
+	var holder := _holder_of(peer_id)
+	var player: Node3D = player_of.call(peer_id)
+	if multiplayer.is_server() and player != null:
+		for bag in bags_of(holder):
+			for slot in bag.items.size():
+				if not bag.is_free(slot):
+					var aside := Vector3.FORWARD.rotated(Vector3.UP, slot * 2.4) * (0.4 + slot * 0.08)
+					_lay_down(bag.items[slot], bag.counts[slot], _ground_below(player.global_position + aside))
+	_bags.erase(holder)
+
+
+# --- From the host ------------------------------------------------------------------
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_bags(holder: String, values: Array) -> void:
+	_bags[holder] = values.map(func(bag: Array) -> Bag: return Bag.from_values(bag))
+	changed.emit(holder)
+
+
+## Shows items on the ground, or changes how many there are.
+@rpc("authority", "call_local", "reliable")
+func _show_dropped(number: int, item: StringName, count: int, place: Vector3) -> void:
+	if not _dropped.has(number):
+		var thing := DroppedItem.new()
+		_dropped[number] = thing
+		add_child(thing)
+		thing.global_position = place
+		thing.picked_up.connect(func() -> void: _ask_to_pick_up.rpc_id(1, number))
+	_dropped[number].show_item(item, count)
+
+
+@rpc("authority", "call_local", "reliable")
+func _remove_dropped(number: int) -> void:
+	if _dropped.has(number):
+		_dropped[number].queue_free()
+		_dropped.erase(number)
+
+
+@rpc("authority", "call_local", "reliable")
+func _tell(text: String) -> void:
+	told.emit(text)

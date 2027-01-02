@@ -185,6 +185,12 @@ func place_at(place: Transform3D) -> void:
 	_set_place(place)
 
 
+## Puts something on the bike, such as luggage, that leans and rides along with it. Its
+## origin is on the ground between the wheels, like the bike's own.
+func attach(thing: Node3D) -> void:
+	_visual.add_child(thing)
+
+
 ## Moves the bike one physics step. [param throttle] and [param steer] go from -1 to 1,
 ## where a negative throttle brakes and then rolls back.
 func drive(throttle: float, steer: float, skid: bool, delta: float) -> void:

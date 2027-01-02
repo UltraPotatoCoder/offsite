@@ -3,6 +3,7 @@ extends Node3D
 ## The host creates and removes the players, and the spawner copies that to everyone.
 
 const PLAYER := preload("res://modules/player/capsule_player.tscn")
+const BIKE_BAGS := preload("res://modules/inventory/bike_bags.tscn")
 const MAP_EDGE := 8150.0
 ## Below this somebody has fallen off the world.
 const LOWEST := -60.0
@@ -32,6 +33,7 @@ var _held_at := Vector3.ZERO
 
 @onready var _world: World = $World
 @onready var _bike: Motorcycle = $Motorcycle
+@onready var _inventories: Inventories = $Inventories
 @onready var _players: Node3D = $Players
 @onready var _spawner: MultiplayerSpawner = $PlayerSpawner
 @onready var _spawn_points: Array[Node] = $SpawnPoints.get_children()
@@ -42,6 +44,10 @@ func _ready() -> void:
 	var spot: Transform3D = $BikeSpot.transform
 	spot.origin.y = _world.ground_height(spot.origin)
 	_bike.place_at(spot)
+	var bags: BikeBags = BIKE_BAGS.instantiate()
+	_bike.attach(bags)
+	_inventories.player_of = _player_of
+	_inventories.add_bike(_bike.name, bags)
 	Motorcycle.water_height = _world.water_height
 	CapsulePlayer.water_height = _world.water_height
 	Motorcycle.ground_kind = _world.ground_kind
@@ -105,7 +111,11 @@ func _create_player(data: Dictionary) -> Node:
 
 
 func _own_player() -> CapsulePlayer:
-	return _players.get_node_or_null(str(multiplayer.get_unique_id()))
+	return _player_of(multiplayer.get_unique_id())
+
+
+func _player_of(peer_id: int) -> CapsulePlayer:
+	return _players.get_node_or_null(str(peer_id))
 
 
 ## The bike this player is riding, or null.

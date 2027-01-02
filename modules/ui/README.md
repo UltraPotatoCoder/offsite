@@ -1,6 +1,6 @@
 # ui
 
-Menus, bars and the inventory screen.
+Menus and bars. The inventory screen is in [inventory](../inventory).
 
 Part of: Shared base.
 

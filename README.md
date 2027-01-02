@@ -16,7 +16,7 @@ The step-by-step plan and progress are in the [game creation plan](https://claud
 - **Two PCs on the same home network:** one player presses F5 and reads out the address in the top left. The other presses F5, then **Esc > Leave game**, types that address and presses **Join**. Allow Godot through the Windows firewall if it asks.
 - **F6** plays the scene that is open, such as `modules/world/test/world_test.tscn`.
 
-WASD moves, Shift runs, the mouse looks around, Space jumps and climbs low walls, Ctrl crouches, E uses things and gets on and off a motorcycle, C stands up on it, V steps through three camera distances and first person, Esc opens the menu and F1 opens the test menu.
+WASD moves, Shift runs, the mouse looks around, Space jumps and climbs low walls, Ctrl crouches, E uses things and gets on and off a motorcycle, C stands up on it, V steps through three camera distances and first person, Tab opens your backpack, Esc opens the menu and F1 opens the test menu.
 
 To look around the map quickly, press **F** to fly: Space goes up, Ctrl down, and Shift is very fast. The test menu jumps to every biome and corner, and has a slider for the time of day.
 
@@ -28,11 +28,11 @@ Each part of the game is a folder in `modules`. `game` only puts them together, 
 | --- | --- | --- |
 | [core](modules/core) | Shared events, the item list, save files and the test menu list. Every other module may use it. Change it only after both of you agree. | Shared base |
 | [net](modules/net) | Hosting, joining, leaving, and who is connected. | Shared base |
-| [ui](modules/ui) | Menus, bars and the inventory screen. | Shared base |
+| [ui](modules/ui) | Menus and bars. | Shared base |
 | [art](modules/art) | Models, materials, textures and shaders. | Shared base |
 | [player](modules/player) | Movement, camera, health, food and water. | Player side |
 | [motorcycle](modules/motorcycle) | Riding, parts, paint and the dashboard. | Player side |
-| [inventory](modules/inventory) | Backpack, bike luggage and storage boxes. | Player side |
+| [inventory](modules/inventory) | Backpack, bike luggage, storage boxes and the inventory screen. | Player side |
 | [crafting](modules/crafting) | Recipes, campfire and workbench. | Player side |
 | [building](modules/building) | Tent, shelters and garden plots. | Player side |
 | [weapons](modules/weapons) | Guns, bullets and damage. | Player side |
