@@ -17,9 +17,9 @@ This is everything you need to start building the game on your own PC, with your
 4. In Godot, choose **Import** and pick `project.godot`. The first start is slow. Then press **F5** to play. The keys are in the [README](../README.md#play-it).
 5. Open Claude Code in the `offsite` folder and write:
 
-   > Read CLAUDE.md and docs/briefing.md. Then ask me who I am and which modules I own, and tell me what I can work on.
+   > Read CLAUDE.md, docs/briefing.md and docs/plan.md. Then ask me who I am and which modules I own, and tell me what I can work on.
 
-That's all. The rules are in [CLAUDE.md](../CLAUDE.md), which your Claude reads by itself every time. What is built and planned is in the [briefing](briefing.md). Both come along with every `git pull`, so you always have the newest version.
+That's all. The rules are in [CLAUDE.md](../CLAUDE.md), which your Claude reads by itself every time. What is built is in the [briefing](briefing.md), and what is planned is in the [plan](plan.md). They all come along with every `git pull`, so you always have the newest version.
 
 ## How the two of you stay in sync
 
@@ -27,7 +27,7 @@ Every commit comes with a short [handoff note](../handoff). It says what changed
 
 ## What only you can do
 
-- **Agree with Tyrone** who takes which side of the game and which step. The [progress table](briefing.md#progress) shows who has what.
+- **Agree with Tyrone** who takes which side of the game and which step. The [progress table](plan.md#progress) shows who has what.
 - **Save and close Godot** when your Claude wants to pull, merge or switch branches.
 - **Play your change** with F5 before you ask for a pull request.
 - **Look at Tyrone's pull requests**, and Tyrone looks at yours.

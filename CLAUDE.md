@@ -4,7 +4,7 @@ OffSite is a Godot 4.8 game that two people build on their own PCs, each with Cl
 
 ## Before you start
 
-1. **Read `docs/briefing.md`:** what the game is, what is built, what Tyrone decided, and the plan. Read it again when a pull changed it. `handoff/read.sh` says when it last changed.
+1. **Read `docs/briefing.md` and `docs/plan.md`.** The briefing says what the game is, what is built and what Tyrone decided. The plan says what is planned: every step with its tests, who builds what, the open co-op items, and the art and graphics rules. Read each again when a pull changed it. `handoff/read.sh` says when the briefing last changed.
 2. Read the README of a module before you change that module.
 3. `CLAUDE.local.md` says who you work for and which modules they own. If it isn't there and you can't tell who you work for, ask, and save the answer in it. Git ignores that file.
 
@@ -17,11 +17,14 @@ OffSite is a Godot 4.8 game that two people build on their own PCs, each with Cl
 
 How to name and write a note is in `handoff/README.md`.
 
-## Keep the briefing true
+## Keep the plan and the briefing true
 
-Whoever finishes a step updates `docs/briefing.md` in the same pull request: the progress table, what is built, what is missing, and any new decision. Do the same when a change makes something in it wrong. The briefing says when a step counts as Done.
+Whoever finishes a step updates both in the same pull request. Do the same when a change makes something in them wrong.
 
-Say each thing in one place: rules here, the state of the game and the plan in the briefing, and how a module works in its README.
+- **`docs/plan.md`:** the progress table, and anything the step left out for co-op. It also says when a step counts as Done.
+- **`docs/briefing.md`:** what is built, what is missing, and any new decision.
+
+Say each thing in one place: rules here, the plan in `docs/plan.md`, the state of the game in the briefing, and how a module works in its README.
 
 ## Branches
 
