@@ -24,8 +24,9 @@ layout(push_constant, std430) uniform Params {
 } params;
 
 const int COAST_REACH = 20;
-const int BIOME_REACH = 9;
-const float BIOME_SOFT = 3.5;
+// One biome turns into the next over about 600 m.
+const int BIOME_REACH = 20;
+const float BIOME_SOFT = 7.0;
 // Heights change over a longer way, so that hills do not start with a wall.
 const int HEIGHT_REACH = 32;
 const float HEIGHT_SOFT = 13.0;
@@ -56,7 +57,7 @@ void main() {
 	for (int k = 0; k < 8; k++) biomes[k] = 0.0;
 	for (int k = 0; k < 5; k++) levels[k] = 0.0;
 	float all_biomes = 0.0, all_levels = 0.0;
-	for (int y = -BIOME_REACH; y <= BIOME_REACH; y++) for (int x = -BIOME_REACH; x <= BIOME_REACH; x++) {
+	for (int y = -BIOME_REACH; y <= BIOME_REACH; y += 2) for (int x = -BIOME_REACH; x <= BIOME_REACH; x += 2) {
 		uint v = at(c + ivec2(x, y)) & 255u;
 		if (v == 0u) continue;
 		float w = exp(-0.5 * float(x * x + y * y) / (BIOME_SOFT * BIOME_SOFT));

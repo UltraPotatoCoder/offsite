@@ -144,19 +144,23 @@ const RIVERS: Array[Dictionary] = [
 	},
 ]
 
-## "size" is 1 for a town, 2 for a large town and 3 for a city. The ground is evened out there.
+## Where the players start: the south beach beside the canyon. "heading" is 0 for north.
+const START := { "at": Vector2(3100, 13165), "heading": 20.0 }
+
+## "size" is 1 for a village and 3 for one of the three cities, which stand where the
+## painting has them. The ground is evened out there.
 const TOWNS: Array[Dictionary] = [
-	{ "name": "Kingsmere", "at": Vector2(8020, 10800), "size": 3 },
-	{ "name": "Forgewick", "at": Vector2(4650, 7780), "size": 3 },
-	{ "name": "Millhaven", "at": Vector2(3990, 4570), "size": 2 },
-	{ "name": "Portmere", "at": Vector2(2750, 4830), "size": 2 },
-	{ "name": "Wolden", "at": Vector2(5410, 3610), "size": 2 },
-	{ "name": "Blackstaithe", "at": Vector2(5120, -260), "size": 2 },
-	{ "name": "Ironvale", "at": Vector2(290, -3200), "size": 3 },
-	{ "name": "Craghold", "at": Vector2(2190, -3400), "size": 2 },
+	{ "name": "Kingsmere", "at": Vector2(8020, 10800), "size": 1 },
+	{ "name": "Forgewick", "at": Vector2(4650, 7780), "size": 1 },
+	{ "name": "Millhaven", "at": Vector2(3770, 6120), "size": 3 },
+	{ "name": "Portmere", "at": Vector2(2750, 4830), "size": 1 },
+	{ "name": "Wolden", "at": Vector2(5410, 3610), "size": 1 },
+	{ "name": "Blackstaithe", "at": Vector2(5120, -260), "size": 1 },
+	{ "name": "Ironvale", "at": Vector2(-110, -1040), "size": 3 },
+	{ "name": "Craghold", "at": Vector2(2190, -3400), "size": 1 },
 	{ "name": "Greyharbour", "at": Vector2(4080, -7590), "size": 1 },
 	{ "name": "Lochgate", "at": Vector2(290, -8640), "size": 1 },
-	{ "name": "Gorgeport", "at": Vector2(3420, 10890), "size": 2 },
+	{ "name": "Gorgeport", "at": Vector2(3420, 10890), "size": 1 },
 	{ "name": "Coalquay", "at": Vector2(2190, 10730), "size": 1 },
 	{ "name": "Farhaven", "at": Vector2(480, 14040), "size": 1 },
 	{ "name": "Reedmarch", "at": Vector2(10520, 7310), "size": 1 },
@@ -165,12 +169,13 @@ const TOWNS: Array[Dictionary] = [
 	{ "name": "Chalkgate", "at": Vector2(10520, 11800), "size": 1 },
 	{ "name": "Westwatch", "at": Vector2(670, 7970), "size": 1 },
 	{ "name": "Nettleford", "at": Vector2(6070, 6370), "size": 1 },
-	{ "name": "Eastermouth", "at": Vector2(-3720, 5050), "size": 3 },
-	{ "name": "Slipway", "at": Vector2(-3120, 1090), "size": 2 },
+	{ "name": "Eastermouth", "at": Vector2(-4480, 3570), "size": 3 },
+	{ "name": "Slipway", "at": Vector2(-3120, 1090), "size": 1 },
 	{ "name": "Oakwall", "at": Vector2(-5670, -230), "size": 1 },
 	{ "name": "Saltquay", "at": Vector2(-8700, 5240), "size": 1 },
 	{ "name": "Fordstone", "at": Vector2(-7950, 7220), "size": 1 },
 	{ "name": "Southbay", "at": Vector2(-7850, 9510), "size": 1 },
+	{ "name": "Firstlight", "at": Vector2(3000, 12900), "size": 1 },
 ]
 
 ## Special places. Nothing is built there yet.
@@ -230,8 +235,8 @@ const ROADS: Array[Dictionary] = [
 		"name": "West Highway", "paved": true,
 		"points": [
 			Vector2(8020, 10800), Vector2(6640, 9420), Vector2(4650, 7780), Vector2(3800, 6150),
-			Vector2(3990, 4570), Vector2(3100, 2810), Vector2(2750, 140), Vector2(1770, -950),
-			Vector2(1240, -1950), Vector2(290, -3200),
+			Vector2(3770, 6120), Vector2(3100, 2810), Vector2(2750, 140), Vector2(1770, -950),
+			Vector2(1240, -1950), Vector2(-110, -1040),
 		],
 	},
 	{
@@ -265,14 +270,14 @@ const ROADS: Array[Dictionary] = [
 	{
 		"name": "Moor Road", "paved": true,
 		"points": [
-			Vector2(2750, 4830), Vector2(3990, 4570), Vector2(4550, 4090), Vector2(5410, 3610),
+			Vector2(2750, 4830), Vector2(3770, 6120), Vector2(4550, 4090), Vector2(5410, 3610),
 			Vector2(6450, 3130), Vector2(7390, 2320),
 		],
 	},
 	{
 		"name": "Belt Road", "paved": true,
 		"points": [
-			Vector2(290, -3200), Vector2(2190, -3400),
+			Vector2(-110, -1040), Vector2(2190, -3400),
 		],
 	},
 	{
@@ -293,7 +298,7 @@ const ROADS: Array[Dictionary] = [
 	{
 		"name": "Glen Road", "paved": true,
 		"points": [
-			Vector2(290, -3200), Vector2(-470, -4310), Vector2(-1220, -5680), Vector2(-1320, -6550),
+			Vector2(-110, -1040), Vector2(-470, -4310), Vector2(-1220, -5680), Vector2(-1320, -6550),
 			Vector2(-840, -7590), Vector2(290, -8640),
 		],
 	},
@@ -311,22 +316,28 @@ const ROADS: Array[Dictionary] = [
 		],
 	},
 	{
+		"name": "Bridge Link", "paved": true,
+		"points": [
+			Vector2(-110, -1040), Vector2(-1030, 40),
+		],
+	},
+	{
 		"name": "Linen Road", "paved": true,
 		"points": [
-			Vector2(-3120, 1090), Vector2(-3780, 2490), Vector2(-3870, 3770), Vector2(-3720, 5050),
+			Vector2(-3120, 1090), Vector2(-3780, 2490), Vector2(-3870, 3770), Vector2(-4480, 3570),
 		],
 	},
 	{
 		"name": "Green Road", "paved": true,
 		"points": [
-			Vector2(-3720, 5050), Vector2(-5580, 4890), Vector2(-6720, 4830), Vector2(-7850, 5140),
+			Vector2(-4480, 3570), Vector2(-5580, 4890), Vector2(-6720, 4830), Vector2(-7850, 5140),
 			Vector2(-8700, 5240),
 		],
 	},
 	{
 		"name": "Barley Road", "paved": true,
 		"points": [
-			Vector2(-3720, 5050), Vector2(-4820, 6000), Vector2(-5770, 7410), Vector2(-7090, 8490),
+			Vector2(-4480, 3570), Vector2(-4820, 6000), Vector2(-5770, 7410), Vector2(-7090, 8490),
 			Vector2(-7850, 9510),
 		],
 	},
@@ -341,7 +352,7 @@ const ROADS: Array[Dictionary] = [
 	{
 		"name": "Ridge Track", "paved": false,
 		"points": [
-			Vector2(3990, 4570), Vector2(4270, 3450), Vector2(4270, 2320), Vector2(3890, 1190),
+			Vector2(3770, 6120), Vector2(4270, 3450), Vector2(4270, 2320), Vector2(3890, 1190),
 			Vector2(3890, 200), Vector2(3510, -1120), Vector2(3130, -2120),
 		],
 	},
@@ -406,6 +417,24 @@ const ROADS: Array[Dictionary] = [
 		"name": "Lake Track", "paved": false,
 		"points": [
 			Vector2(-8700, 5240), Vector2(-10130, 4570), Vector2(-9750, 3450), Vector2(-8610, 3610),
+		],
+	},
+	{
+		"name": "Dune Run Track", "paved": false,
+		"points": [
+			Vector2(7330, 11050), Vector2(7330, 11600),
+		],
+	},
+	{
+		"name": "Snakepit Track", "paved": false,
+		"points": [
+			Vector2(-9290, 9740), Vector2(-9250, 9440),
+		],
+	},
+	{
+		"name": "Beach Track", "paved": false,
+		"points": [
+			Vector2(3600, 12870), Vector2(3000, 12900), Vector2(3100, 13120),
 		],
 	},
 	{

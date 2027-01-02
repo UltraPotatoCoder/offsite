@@ -11,6 +11,7 @@ extends SceneTree
 ## rest, and saves them. "--painting=<file.json>" uses another painting.
 
 const Layout := preload("res://modules/big_map/build/layout.gd")
+const Tracks := preload("res://modules/big_map/build/tracks.gd")
 const Router := preload("res://modules/big_map/build/road_router.gd")
 
 const HERE := "res://modules/big_map/build/"
@@ -35,6 +36,7 @@ const STEEPEST_RIVER := 0.06
 const SEA_BRIDGE := -1.5
 const SEA_CLEARANCE := 9.0
 const SAMPLE := 12.0 # metres between points on rivers and roads
+const TRACK_SAMPLE := 2.0 # and on dirt bike tracks, which have jumps
 
 ## Steps of erosion with points every 64, 32, 16 and 8 m. A draft does only the first two. The coarse ones lay out the
 ## big valleys, the fine ones add the small. Then how far the ground rises in each step,
@@ -77,6 +79,7 @@ var _ground := PackedFloat32Array()
 var _rivers: Array[Dictionary] = []
 var _roads: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
+var _tracks: Array[Dictionary] = []
 ## Road points by square of 32 m: x, z, height, 1 on a bridge.
 var _road_squares: Dictionary[Vector2i, PackedVector4Array] = {}
 ## Points of rivers with water by square of 128 m: x, z, height, distance to the bank.
@@ -127,10 +130,14 @@ func _build() -> void:
 	_ground = _coarse_map(Pass.SHAPE)
 	_say("eroded")
 	_even_towns()
+	for plan in Tracks.TRACKS:
+		_even_track(plan)
 	_ground = _coarse_map(Pass.SHAPE)
 	_trace_roads()
 	_level_yards()
-	_say("%d roads" % _roads.size())
+	for plan in Tracks.TRACKS:
+		_trace_track(plan)
+	_say("%d roads and %d tracks" % [_roads.size(), _tracks.size()])
 	if only.has_area():
 		for region: Vector2i in _has_land.keys():
 			if not only.has_point(region):
@@ -140,7 +147,7 @@ func _build() -> void:
 	if not draft:
 		var paths := MapPaths.new()
 		paths.rivers = _rivers
-		paths.roads = _roads
+		paths.roads = _roads + _tracks
 		ResourceSaver.save(paths, OUTPUT + "paths.res", ResourceSaver.FLAG_COMPRESS)
 	if not dump.is_empty():
 		_ground = _coarse_map(Pass.SHAPE)
@@ -257,8 +264,8 @@ func _segments(paths: Array[Dictionary], area: Rect2, spots: Array[Dictionary] =
 		var to: Vector2 = spot.get("to", from)
 		if area.grow(100.0).intersects(Rect2(from, Vector2.ZERO).expand(to).grow(spot["reach"])):
 			data.append_array([from.x, from.y, spot["height"], spot["reach"], to.x, to.y, spot["height"], spot["reach"],
-					1.0, 0.0, spot["code"], 0.0])
-	for path in paths:
+					1.0, 0.0, spot["code"], spot.get("keep", 0.12)])
+	for path in paths + (_tracks if paths == _roads else [] as Array[Dictionary]):
 		var points: PackedVector3Array = path["points"]
 		for i in points.size() - 1:
 			var a := points[i]
@@ -266,7 +273,10 @@ func _segments(paths: Array[Dictionary], area: Rect2, spots: Array[Dictionary] =
 			var box := Rect2(a.x, a.z, 0.0, 0.0).expand(Vector2(b.x, b.z))
 			if not area.intersects(box, true):
 				continue
-			if path.has("widths"):
+			if path.has("leans"):
+				data.append_array([a.x, a.z, a.y, path["width"], b.x, b.z, b.y, path["width"],
+						path["leans"][i], path["side"], 6.0, path["leans"][i + 1]])
+			elif path.has("widths"):
 				data.append_array([a.x, a.z, a.y, path["widths"][i], b.x, b.z, b.y, path["widths"][i + 1],
 						float(path["dry"]), 0.0, 0.0, 0.0])
 			else:
@@ -508,6 +518,13 @@ func _trace_rivers() -> void:
 			line[i] += ends * 75.0 * Vector2(
 					noise.get_noise_2d(place.x, place.y), noise.get_noise_2d(place.x + 5000.0, place.y))
 
+		if not plan.has("joins"):
+			# The last part is in the sea, where the river would show as a stripe.
+			var last_land := line.size() - 1
+			while last_land > 2 and _ground_at(line[last_land]) < -3.0:
+				last_land -= 1
+			line.resize(mini(last_land + 4, line.size()))
+
 		var levels := PackedFloat32Array()
 		for place in line:
 			levels.append(_ground_at(place) - 1.5)
@@ -656,7 +673,7 @@ func _add_spots() -> void:
 func _even_towns() -> void:
 	for town in Layout.TOWNS:
 		var at: Vector2 = town["at"]
-		var reach := 240.0 + 260.0 * float(town["size"])
+		var reach := 350.0 * float(town["size"]) - 30.0
 		var sum := 0.0
 		var count := 0
 		for x in range(-4, 5):
@@ -683,6 +700,117 @@ func _level_yards() -> void:
 			if Vector2(beside.x, beside.z).distance_to(middle) < spot["reach"] + 25.0:
 				spot["height"] = beside.y
 		spot["code"] = 0.0
+
+
+# ---------------------------------------------------------------- dirt bike tracks
+
+## The middle of a track, a point about every 2 m, without its height over the ground. Each
+## point also has how high the jumps are there and how steep the track leans.
+func _track_line(plan: Dictionary) -> Dictionary:
+	var place: Vector2 = plan["at"]
+	var heading := deg_to_rad(plan["heading"])
+	var line := PackedVector2Array([place])
+	var lift := PackedFloat32Array([0.0])
+	var leans := PackedFloat32Array([0.0])
+	for piece: Dictionary in plan["pieces"]:
+		if piece.has("straight"):
+			var metres: float = piece["straight"]
+			var way := Vector2(sin(heading), -cos(heading))
+			var steps := roundi(metres / TRACK_SAMPLE)
+			for i in range(1, steps + 1):
+				line.append(place + way * metres * i / steps)
+				lift.append(_jump_height(piece["jumps"], metres * i / steps))
+				leans.append(0.0)
+			place += way * metres
+			continue
+		var turn := deg_to_rad(piece["turn"])
+		var to_middle: Vector2 = Vector2(cos(heading), sin(heading)) * float(piece["radius"]) * signf(turn)
+		var steps := maxi(3, roundi(absf(turn) * float(piece["radius"]) / TRACK_SAMPLE))
+		for i in range(1, steps + 1):
+			line.append(place + to_middle - to_middle.rotated(turn * i / steps))
+			lift.append(0.0)
+			leans.append(-float(piece["bank"]) * signf(turn))
+		place = line[-1]
+		heading += turn
+	# The lean comes and goes over about 12 m.
+	return { "line": line, "lift": lift, "leans": _blurred_loop(leans, 3) }
+
+
+## How high the jumps of a straight are, a number of metres from where it starts.
+func _jump_height(jumps: Array, metres: float) -> float:
+	for jump: Dictionary in jumps:
+		var x: float = metres - jump["at"]
+		if x <= 0.0:
+			continue
+		var height: float = jump["height"]
+		if jump["kind"] == Tracks.Jump.ROLLERS:
+			if x < jump["count"] * jump["length"]:
+				return height * (0.5 - 0.5 * cos(TAU * x / jump["length"]))
+			continue
+		var top: float = x - jump["up"]
+		var down: float = top - jump["top"]
+		if top < 0.0:
+			return height * pow(x / jump["up"], 1.5) # steepest at the end, which throws the bike up
+		if down < 0.0:
+			if jump["kind"] == Tracks.Jump.TABLE:
+				return height
+			const WALL := 6.0
+			return maxf(jump["floor"], height - (height - jump["floor"]) * minf(top, -down) / WALL)
+		if down < jump["down"]:
+			return height * (0.5 + 0.5 * cos(PI * down / jump["down"]))
+	return 0.0
+
+
+## Averages each point of a loop with its neighbours, so many times.
+func _blurred_loop(values: PackedFloat32Array, times: int) -> PackedFloat32Array:
+	var count := values.size() - 1 # the last point is the first one again
+	for pass_ in times:
+		var before := values.duplicate()
+		for i in count:
+			values[i] = (before[posmod(i - 1, count)] + 2.0 * before[i] + before[(i + 1) % count]) / 4.0
+		values[count] = values[0]
+	return values
+
+
+## Lowers the dunes below a track, and keeps trees and rocks off it.
+func _even_track(plan: Dictionary) -> void:
+	var line: PackedVector2Array = _track_line(plan)["line"]
+	var box := Rect2(line[0], Vector2.ZERO)
+	for place in line:
+		box = box.expand(place)
+	var half := minf(box.size.x, box.size.y) / 2.0
+	var long := (box.size / 2.0 - Vector2(half, half)).max(Vector2.ZERO)
+	var sum := 0.0
+	for place in line:
+		sum += _ground_at(place)
+	_spots.append({
+		"at": box.get_center() - long, "to": box.get_center() + long, "reach": (half + 15.0) / 0.6,
+		"height": sum / line.size(), "code": 5.0, "keep": plan["keep"],
+	})
+	for i in range(0, line.size(), 15):
+		_spots.append({
+			"at": line[i], "to": line[mini(i + 15, line.size() - 1)], "reach": plan["half_width"] + 9.0,
+			"height": 0.0, "code": 2.0,
+		})
+
+
+## Lays a track on the ground with its jumps, and adds it to the tracks.
+func _trace_track(plan: Dictionary) -> void:
+	var shape := _track_line(plan)
+	var line: PackedVector2Array = shape["line"]
+	var heights := PackedFloat32Array()
+	for place in line:
+		heights.append(_ground_at(place))
+	heights = _blurred_loop(heights, 160)
+	var points := PackedVector3Array()
+	for i in line.size():
+		points.append(Vector3(line[i].x, heights[i] + shape["lift"][i] + 0.3, line[i].y))
+	var bridge := PackedByteArray()
+	bridge.resize(line.size())
+	_tracks.append({
+		"name": plan["name"], "paved": false, "points": points, "bridge": bridge, "leans": shape["leans"],
+		"width": plan["half_width"], "side": plan["side"],
+	})
 
 
 ## Moves the end of a road onto the road it meets, and eases the last stretch over.
@@ -953,7 +1081,7 @@ func _dump(folder: String) -> void:
 	var all := { "side": _coarse, "spacing": _coarse_spacing, "rivers": [], "roads": [] }
 	for river in _rivers:
 		all["rivers"].append({ "name": river["name"], "points": _plain(river["points"]), "widths": Array(river["widths"]) })
-	for road in _roads:
+	for road in _roads + _tracks:
 		all["roads"].append({ "name": road["name"], "paved": road["paved"], "points": _plain(road["points"]),
 				"bridge": Array(road["bridge"]) })
 	FileAccess.open(folder.path_join("paths.json"), FileAccess.WRITE).store_string(JSON.stringify(all))
@@ -973,7 +1101,7 @@ func _draw_paths(picture: Image) -> void:
 			var wide := maxi(2, roundi(2.0 * river["widths"][i] / _coarse_spacing))
 			var pixel := Vector2i((Vector2(point.x, point.z) + Vector2(HALF_MAP, HALF_MAP)) / _coarse_spacing)
 			picture.fill_rect(Rect2i(pixel - Vector2i.ONE * (wide / 2), Vector2i(wide, wide)), Color("3f86a5"))
-	for road in _roads:
+	for road in _roads + _tracks:
 		var points: PackedVector3Array = road["points"]
 		for i in points.size() - 1:
 			for part in 3:

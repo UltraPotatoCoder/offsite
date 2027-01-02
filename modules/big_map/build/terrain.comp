@@ -13,11 +13,16 @@ const int VALLEY = 0, PINE = 1, DESERT = 2, CANYON = 3, WETLAND = 4, SNOW = 5, C
 const float NONE = 1e6;
 // Kinds of spot in the list of roads. 0 is a road or a level yard.
 const float RAISED = 1.0, CLEARED = 2.0, LOWERED = 4.0, EVENED = 5.0;
+// A piece of a dirt bike track, which is in the same list.
+const float TRACK = 6.0;
 
 struct Segment {
 	vec4 from; // x, z, height, half width
 	vec4 to;
-	vec4 info; // roads: 1 if paved, 1 if on a bridge, kind of spot. Rivers: 1 if dry
+	// Roads: 1 if paved, 1 if on a bridge, kind of spot, and for an even spot how much of the
+	// hills stays. Rivers: 1 if dry. Tracks: how steep they lean at the start, how far the
+	// sides reach out, kind of spot, how steep they lean at the end.
+	vec4 info;
 };
 struct Around {
 	vec4 biomes; // valley, pine, desert, canyon
@@ -228,6 +233,8 @@ float rising(vec2 p, Place place) {
 	float soft = 1.0 - 0.75 * clamp(place.share[CANYON] + place.share[DESERT] + place.share[WETLAND], 0.0, 1.0) - place.share[CITY];
 	float painted_lift = 0.30 * place.level[2] * smoothstep(-0.25, 0.3, noise) + 0.55 * place.level[3] + 1.15 * place.level[4];
 	float lift = own * place.level[0] + painted_lift * clamp(soft, 0.0, 1.0);
+	// Erosion would smooth the steps in canyon walls and leave ridges beside them.
+	lift *= 1.0 - smoothstep(0.10, 0.33, place.share[CANYON]);
 	return lift * (0.8 + 0.5 * fbm(p / 1300.0 + 33.0, 4)) * smoothstep(30.0, 420.0, place.coast);
 }
 
@@ -323,9 +330,10 @@ void shape(ivec2 cell) {
 		}
 		if (roads[i].info.z == EVENED) {
 			// A town: hills become low, but what is there can still be seen.
-			float even = roads[i].from.z + 0.12 * (h - roads[i].from.z);
+			if (part >= 1.0) continue;
+			float even = roads[i].from.z + roads[i].info.w * (h - roads[i].from.z);
+			even = min(even, max(1.5, coast * 0.1 + 200.0 * smoothstep(300.0, 640.0, coast))); // down to the water, without a cliff
 			h = mix(even, h, max(smoothstep(0.55, 1.0, part), smoothstep(60.0, 5.0, bank)));
-			if (coast < 60.0) h = min(h, max(1.5, coast * 0.1));
 			continue;
 		}
 		h += roads[i].from.z * smoothstep(1.0, 0.36, part + 0.10 * noised(p / 23.0).x) * smoothstep(4.0, 60.0, bank);
@@ -358,6 +366,27 @@ void shape(ivec2 cell) {
 		h = crossing ? mix(h, levelled, smoothstep(-0.5, 3.0, bank)) : levelled;
 	}
 
+	// Dirt bike tracks. Above 0 they lean to the left, and the lower edge stays on the ground.
+	float beside = NONE, track_height = 0.0, track_side = 1.0;
+	for (int i = 0; i < params.road_count; i++) {
+		if (roads[i].info.z != TRACK) continue;
+		float along;
+		float edge = nearest(p, roads[i].from, roads[i].to, along) - roads[i].from.w;
+		if (edge >= beside) continue;
+		beside = edge;
+		vec2 way = normalize(roads[i].to.xy - roads[i].from.xy);
+		float right = clamp(dot(p - roads[i].from.xy, vec2(-way.y, way.x)), -roads[i].from.w, roads[i].from.w);
+		float leans = mix(roads[i].info.x, roads[i].info.w, along);
+		track_height = mix(roads[i].from.z, roads[i].to.z, along) + abs(leans) * roads[i].from.w + leans * right;
+		track_side = roads[i].info.y;
+	}
+	if (beside < 20.0) {
+		float reach = clamp(2.0 + 1.8 * abs(h - track_height), 4.0, track_side);
+		h = mix(track_height, h, smoothstep(0.0, reach, beside));
+		best = min(best, beside);
+		road.y = min(road.y, beside);
+	}
+
 	// Small bumps everywhere except on roads and in water.
 	float rough = 0.35 * fbm(p / 14.0, 3) * smoothstep(0.0, 8.0, min(best, min(street, bank)));
 	h += rough;
@@ -381,6 +410,22 @@ vec3 normal_at(ivec2 cell) {
 	return normalize(vec3(heights[i - 1] - heights[i + 1], 2.0 * params.spacing, heights[i - stride] - heights[i + stride]));
 }
 
+// Breaks the border between two biomes up into patches that get smaller and fewer.
+void mix_biomes(vec2 p, inout Around a) {
+	float shares[7] = float[7](a.biomes.x, a.biomes.y, a.biomes.z, a.biomes.w, a.more.x, a.more.y, a.more.z);
+	float sum = 0.0;
+	for (int i = 0; i < 7; i++) {
+		if (shares[i] < 0.002) { shares[i] = 0.0; continue; }
+		if (shares[i] > 0.998) return;
+		vec2 own = p + 311.0 * float(i);
+		shares[i] *= exp(2.6 * fbm(own / 130.0, 4) + 1.0 * fbm(own / 24.0, 3));
+		sum += shares[i];
+	}
+	for (int i = 0; i < 7; i++) shares[i] /= sum;
+	a.biomes = vec4(shares[0], shares[1], shares[2], shares[3]);
+	a.more.xyz = vec3(shares[4], shares[5], shares[6]);
+}
+
 void cover(inout float w[TEXTURES], int texture_id, float amount) {
 	amount = clamp(amount, 0.0, 1.0);
 	for (int i = 0; i < TEXTURES; i++) w[i] *= 1.0 - amount;
@@ -393,6 +438,7 @@ void paint(ivec2 point) {
 	vec2 p = params.corner + vec2(point) * params.spacing;
 	float h = heights[index];
 	Around a = around[index];
+	mix_biomes(p, a);
 	vec3 n = normal_at(cell);
 	float steep = 1.0 - n.y;
 	float patches = fbm(p / 60.0, 4);
@@ -439,7 +485,7 @@ void paint(ivec2 point) {
 
 	// Roads, with nature creeping in from the sides.
 	cover(w, DIRT, smoothstep(2.6 + fine, 0.0, a.near.z) * 0.92);
-	cover(w, GRAVEL, smoothstep(0.5, -1.0, a.near.z) * smoothstep(0.05, 0.3, noised(p / 23.0).x) * 0.7);
+	cover(w, GRAVEL, smoothstep(0.5, -1.0, a.near.z) * smoothstep(0.05, 0.3, noised(p / 23.0).x) * 0.7 * (1.0 - a.biomes.z));
 	cover(w, GRAVEL, smoothstep(3.5, 0.5, a.near.y + fine) * 0.7);
 	cover(w, ASPHALT, smoothstep(0.6, -0.8, a.near.y));
 	float worn = smoothstep(0.1, 0.4, fbm(p / 26.0 + 3.0, 3) + 0.12 * fine);
@@ -449,7 +495,11 @@ void paint(ivec2 point) {
 	for (int i = 1; i < TEXTURES; i++) if (w[i] > w[first]) first = i;
 	second = first == 0 ? 1 : 0;
 	for (int i = 0; i < TEXTURES; i++) if (i != first && w[i] > w[second]) second = i;
-	float share = w[second] / max(w[first] + w[second], 0.001);
+	// Only two textures fit in one point. The second fades out where a third is about to take
+	// its place, so that there is no hard edge between them.
+	float third = 0.0;
+	for (int i = 0; i < TEXTURES; i++) if (i != first && i != second) third = max(third, w[i]);
+	float share = (w[second] - third) / max(w[first] + w[second] - 2.0 * third, 0.001);
 	// The lower number is always the base, so neighbours blend instead of flickering.
 	int base = min(first, second), over = max(first, second);
 	float blend = base == first ? share : 1.0 - share;
@@ -499,6 +549,7 @@ void place(ivec2 cell, int layer) {
 	int stride = params.size + 2, index = (i.y + 1) * stride + i.x + 1;
 	float h = mix(mix(heights[index], heights[index + 1], f.x), mix(heights[index + stride], heights[index + stride + 1], f.x), f.y);
 	Around a = around[index];
+	mix_biomes(p, a);
 	vec3 n = normal_at(i + 1);
 	float steep = 1.0 - n.y;
 	float chance = hash1(world_cell, salt + 2u), kind = hash1(world_cell, salt + 3u);
