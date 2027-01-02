@@ -45,6 +45,10 @@ const GROUND: PackedVector3Array = [
 
 @export var terrain: Terrain3D
 
+## How many squares along one side and how many layers are in use. See set_reach.
+var _side := SQUARES
+var _layers := LAYERS
+var _mesh: ArrayMesh
 var _emitters: Array[GPUParticles3D] = []
 ## Which square of the world each emitter covers.
 var _squares: Array[Vector2i] = []
@@ -62,7 +66,7 @@ func _ready() -> void:
 		heights.append(kind.y)
 		# On grass, a few clumps carry flowers.
 		pictures.append(Vector2(kind.z, 3.0 if kind == GROWTH[0] else 1.0))
-	var mesh := _clump()
+	_mesh = _clump()
 	for layer in LAYERS:
 		var material := ShaderMaterial.new()
 		material.shader = preload("res://modules/world/grass/grass_place.gdshader")
@@ -75,8 +79,28 @@ func _ready() -> void:
 		material.set_shader_parameter("last_layer", LAYERS - 1)
 		material.set_shader_parameter("reach", REACH * (1 << layer))
 		_materials.append(material)
+	_add_emitters()
+
+
+## How far the grass goes, as a part of the normal distance. 1 is normal, half of it takes
+## only the near layer, and with 0 there is no grass.
+func set_reach(part: float) -> void:
+	_layers = 0 if part <= 0.0 else 1 if part <= 0.5 else LAYERS
+	_side = SQUARES if part > 0.5 else 2 * maxi(1, roundi(part * 2.0 * REACH / SQUARE)) + 1
+	for emitter in _emitters:
+		emitter.queue_free()
+	_emitters.clear()
+	_squares.clear()
+	for layer in _layers:
+		_materials[layer].set_shader_parameter("last_layer", _layers - 1)
+		_materials[layer].set_shader_parameter("reach", SQUARE * (_side / 2) * (1 << layer))
+	_add_emitters()
+
+
+func _add_emitters() -> void:
+	for layer in _layers:
 		var size := (SQUARE + 2.0) * (1 << layer)
-		for i in SQUARES * SQUARES:
+		for i in _side * _side:
 			var emitter := GPUParticles3D.new()
 			emitter.amount = ROWS * ROWS
 			emitter.lifetime = 600.0
@@ -84,8 +108,8 @@ func _ready() -> void:
 			emitter.fixed_fps = 1
 			emitter.interpolate = false
 			emitter.use_fixed_seed = true
-			emitter.process_material = material
-			emitter.draw_pass_1 = mesh
+			emitter.process_material = _materials[layer]
+			emitter.draw_pass_1 = _mesh
 			emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			emitter.custom_aabb = AABB(Vector3(-size / 2.0, -60.0, -size / 2.0), Vector3(size, 1200.0, size))
 			add_child(emitter)
@@ -119,14 +143,14 @@ func press_down(picture: Texture2D, area: Vector3) -> void:
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or terrain == null:
+	if camera == null or terrain == null or _layers == 0:
 		return
 	var place := camera.global_position
 	var ground := terrain.data.get_height(place)
-	visible = not is_nan(ground) and place.y - ground < REACH * (1 << (LAYERS - 1))
+	visible = not is_nan(ground) and place.y - ground < SQUARE * (_side / 2) * (1 << (_layers - 1))
 	if not visible:
 		return
-	for layer in LAYERS:
+	for layer in _layers:
 		_cover(layer, Vector2(place.x, place.z))
 
 
@@ -135,10 +159,10 @@ func _cover(layer: int, place: Vector2) -> void:
 	var size := SQUARE * (1 << layer)
 	var middle := Vector2i((place / size).round())
 	var updated := false
-	for x in range(middle.x - SQUARES / 2, middle.x + SQUARES / 2 + 1):
-		for z in range(middle.y - SQUARES / 2, middle.y + SQUARES / 2 + 1):
+	for x in range(middle.x - _side / 2, middle.x + _side / 2 + 1):
+		for z in range(middle.y - _side / 2, middle.y + _side / 2 + 1):
 			# Squares that stay in reach keep their emitter, because it depends only on x and z.
-			var i := posmod(x, SQUARES) + (posmod(z, SQUARES) + layer * SQUARES) * SQUARES
+			var i := posmod(x, _side) + (posmod(z, _side) + layer * _side) * _side
 			if _squares[i] == Vector2i(x, z):
 				continue
 			if not updated:

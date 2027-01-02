@@ -30,9 +30,14 @@ var _lock := Mutex.new()
 var _jobs: Dictionary[int, bool] = {}
 var _wanted: Array[Dictionary] = []
 var _last_place := Vector3.INF
+## How much of DETAILED and SIMPLE is used. See set_reach.
+var _reach := 1.0
+## The materials of the detailed and of the simple models.
+var _materials: Array[Array] = [[], []]
 
 var _models: Array[Array] = []
 var _picture_mesh: QuadMesh
+var _picture_material := ShaderMaterial.new()
 var _shapes: Array[RID] = []
 
 
@@ -44,13 +49,13 @@ func _ready() -> void:
 				pair.append(_model(id, level))
 		_models.append(pair)
 		_shapes.append(_make_shape(ScatterTypes.LIST[id]))
-	var material := ShaderMaterial.new()
+	var material := _picture_material
 	material.shader = preload("res://modules/art/foliage/impostor.gdshader")
 	material.set_shader_parameter("pictures", preload("res://modules/art/foliage/far_trees.png"))
-	material.set_shader_parameter("show_from", SIMPLE)
 	material.set_shader_parameter("show_until", FAR)
 	_picture_mesh = QuadMesh.new()
 	_picture_mesh.material = material
+	_set_ranges()
 
 
 func _exit_tree() -> void:
@@ -83,10 +88,40 @@ func is_settled() -> bool:
 	return _wanted.is_empty() and _jobs.is_empty() and _ready_tiles.is_empty()
 
 
+## How far from the camera the models change to simpler ones and then to flat pictures, as a
+## part of the normal distances. 1 is normal. What you bump into stays the same, so it can
+## differ between players.
+func set_reach(part: float) -> void:
+	_reach = part
+	_last_place = Vector3.INF
+	_set_ranges()
+	for tile: Dictionary in _near.values():
+		for model: Dictionary in tile.get("models", []):
+			_set_model_range(model)
+
+
+func _set_ranges() -> void:
+	for material: ShaderMaterial in _materials[0]:
+		material.set_shader_parameter("show_until", DETAILED * _reach)
+	for material: ShaderMaterial in _materials[1]:
+		material.set_shader_parameter("show_from", DETAILED * _reach)
+		material.set_shader_parameter("show_until", SIMPLE * _reach)
+	_picture_material.set_shader_parameter("show_from", SIMPLE * _reach)
+
+
+## A tile is a little larger than the models in it, so it shows from earlier until later.
+func _set_model_range(model: Dictionary) -> void:
+	var half: float = model["half"]
+	var from := 0.0 if model["level"] == 0 else maxf(0.0, DETAILED * _reach * 0.9 - half)
+	var until := (DETAILED if model["level"] == 0 else SIMPLE) * _reach * 1.1 + half
+	RenderingServer.instance_geometry_set_visibility_range(model["instance"], from, until, 0.0, 0.0,
+			RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+
+
 # ---------------------------------------------------------------- which tiles
 
 func _choose_tiles(place: Vector3) -> void:
-	_drop_distant(_near, NEAR_TILE, SIMPLE * 1.1, place)
+	_drop_distant(_near, NEAR_TILE, SIMPLE * _reach * 1.1, place)
 	_drop_distant(_far, FAR_TILE, FAR, place)
 	for cell: Vector2i in _solid.keys():
 		if _gap(cell, NEAR_TILE, place) > SOLID * KEEP:
@@ -96,7 +131,7 @@ func _choose_tiles(place: Vector3) -> void:
 		var tiles: Dictionary = _near if job["near"] else _far
 		tiles.erase(job["cell"])
 		return false)
-	_want(_near, NEAR_TILE, SIMPLE * 1.1, place, true)
+	_want(_near, NEAR_TILE, SIMPLE * _reach * 1.1, place, true)
 	_want(_far, FAR_TILE, FAR, place, false)
 	_wanted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["gap"] > b["gap"])
 	for cell in _cells_around(NEAR_TILE, SOLID, place):
@@ -244,7 +279,7 @@ func _show_ready() -> void:
 
 
 func _show_tile(tile: Dictionary) -> Dictionary:
-	var shown := { "instances": [], "multimeshes": [] }
+	var shown := { "instances": [], "multimeshes": [], "models": [] }
 	var size := NEAR_TILE if tile["near"] else FAR_TILE
 	var corner := Vector2(tile["cell"]) * size
 	for kind: int in tile["groups"]:
@@ -252,17 +287,19 @@ func _show_tile(tile: Dictionary) -> Dictionary:
 		var box := AABB(Vector3(corner.x - 6.0, group["low"] - 3.0, corner.y - 6.0),
 				Vector3(size + 12.0, group["high"] - group["low"] + 24.0, size + 12.0))
 		if not tile["near"]:
-			_add(shown, _picture_mesh, group["buffer"], true, box, 0.0, 0.0, false)
+			_add(shown, _picture_mesh, group["buffer"], true, box, false)
 			continue
 		var small := not ScatterTypes.LIST[kind].has("far")
-		var reach := box.size.length() / 2.0
-		_add(shown, _models[kind][0], group["buffer"], false, box, 0.0, DETAILED * 1.1 + reach, true)
-		_add(shown, _models[kind][1], group["buffer"], false, box, maxf(0.0, DETAILED * 0.9 - reach), SIMPLE * 1.1 + reach, not small)
+		for level in 2:
+			var instance := _add(shown, _models[kind][level], group["buffer"], false, box, level == 0 or not small)
+			var model := { "instance": instance, "level": level, "half": box.size.length() / 2.0 }
+			_set_model_range(model)
+			shown["models"].append(model)
 	return shown
 
 
 func _add(shown: Dictionary, mesh: Mesh, buffer: PackedFloat32Array, custom: bool, box: AABB,
-		from: float, until: float, shadows: bool) -> void:
+		shadows: bool) -> RID:
 	var multimesh := RenderingServer.multimesh_create()
 	RenderingServer.multimesh_set_mesh(multimesh, mesh.get_rid())
 	RenderingServer.multimesh_allocate_data(multimesh, buffer.size() / (16 if custom else 12),
@@ -270,13 +307,11 @@ func _add(shown: Dictionary, mesh: Mesh, buffer: PackedFloat32Array, custom: boo
 	RenderingServer.multimesh_set_buffer(multimesh, buffer)
 	var instance := RenderingServer.instance_create2(multimesh, get_world_3d().scenario)
 	RenderingServer.instance_set_custom_aabb(instance, box)
-	if until > 0.0:
-		RenderingServer.instance_geometry_set_visibility_range(instance, from, until, 0.0, 0.0,
-				RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 	if not shadows:
 		RenderingServer.instance_geometry_set_cast_shadows_setting(instance, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 	shown["instances"].append(instance)
 	shown["multimeshes"].append(multimesh)
+	return instance
 
 
 func _free_tile(tile: Dictionary) -> void:
@@ -291,8 +326,7 @@ func _model(id: int, level: int) -> Mesh:
 	var small := not type.has("far")
 	for surface in mesh.get_surface_count():
 		var material: ShaderMaterial = mesh.surface_get_material(surface).duplicate()
-		material.set_shader_parameter("show_from", 0.0 if level == 0 else DETAILED)
-		material.set_shader_parameter("show_until", DETAILED if level == 0 else SIMPLE)
+		_materials[level].append(material)
 		if small and level == 1:
 			material.set_shader_parameter("grow_in", SMALL_GROW_IN)
 		mesh.surface_set_material(surface, material)
