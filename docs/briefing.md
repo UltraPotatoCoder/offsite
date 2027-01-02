@@ -84,6 +84,25 @@ Godot 4.8, standard version (not .NET), GDScript, Forward+ renderer, Jolt physic
 
 **Code style:** match the existing files. Typed GDScript, tabs, LF line endings, `##` comments that explain in plain words, and settings as constants or exported values with a comment.
 
+## Graphics
+
+Tyrone asked for all of these. Keep to where each one is used, because the look is painted and graphics memory is limited.
+
+| Feature | Where it is used | Where it is not | In the game now |
+| --- | --- | --- | --- |
+| Ambient occlusion | Soft darkening under bikes, ivy, rocks and roofs | Never strong, so the painted look stays clean | Yes |
+| Shadows | Sharp sun shadows near the player, and contact shadows for grass and stones | They fade out before the haze begins | Yes |
+| Post-processing | Tone, glow and colour. Later, colours shift by biome and season | Nowhere left out | Yes, without the shifts |
+| PBR materials | Everywhere, with painted textures | Nowhere left out, but never with realistic textures | Yes |
+| Displacement | Ground textures near the camera, through Terrain3D | Not on other objects, where it is only a depth illusion. Wheels and feet don't feel it | Yes |
+| Fog | Volumetric fog for light shafts and dust storms nearby, normal fog for far haze. Wheel dust has its own shader | No volumetric fog in the distance | Yes, except dust storms |
+| Cloth simulation | A few close items: banners, tent flaps, a tarp | Everything else sways with a cheap wind shader, because real cloth is costly | No. Plants use the wind shader |
+| Subdivision surface | In Blender, before export, for smooth parts such as the tank, tyres and bags | Not live in the game. Rocks and buildings stay flat-faced | No |
+| HDRI lighting | The garage, menus and testing materials | Not the open world: one image is one fixed time of day, so the world has a painted sky that changes | No |
+| Depth of field | Aiming, the garage and photo moments | Very light while riding, so you can see the road | No |
+| Motion blur | Grows with the speed of the bike, through an add-on | Can be turned off | No, only in its test scene |
+| Upscaling | FSR 2.2 on any card, and DLSS as an extra on NVIDIA RTX cards | The game never depends on DLSS | FSR 2.2, in the F1 menu |
+
 ## Generated files
 
 These files are made by scripts. The Godot ones run with `godot --path . --script res://<script>`.
@@ -254,7 +273,7 @@ A step is **Done** when all of these are true:
 - Landmarks seen from far away: Ferris wheel, broken highway, tower, dam
 - Places spread so that a ride never feels empty
 - Final models, painted textures, ivy, banners and sound
-- Final light, shadows, colour, haze, depth of field and motion blur
+- Final light, shadows, ambient occlusion, colour, haze, depth of field and motion blur
 - Low, medium and high settings, with upscaling off, FSR, or DLSS on NVIDIA RTX cards. DLSS needs an add-on, and the game must never depend on it
 - **Test:** ride coast to mountains without the test menu. There is always something worth riding to
 
