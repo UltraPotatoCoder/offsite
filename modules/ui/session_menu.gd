@@ -33,7 +33,7 @@ func _ready() -> void:
 	Events.session_ended.connect(_on_session_ended)
 	Events.player_joined.connect(_on_player_joined)
 	Events.player_left.connect(_on_player_left)
-	$Playing/Controls.text += ", F fly, F1 test menu" if OS.is_debug_build() else ""
+	$Playing/Controls.text += ", G fly, F1 test menu" if OS.is_debug_build() else ""
 	_show_start(LOADING if OS.has_feature("editor") else "")
 
 

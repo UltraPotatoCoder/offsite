@@ -26,6 +26,8 @@ var _bags: Dictionary[String, Array] = {}
 var _places: Dictionary[String, Node3D] = {}
 var _dropped: Dictionary[int, DroppedItem] = {}
 var _next_number := 1
+## The bike that the player on this PC rides, or empty.
+var _riding := ""
 
 @onready var _screen: InventoryScreen = $Screen
 
@@ -35,10 +37,19 @@ func _ready() -> void:
 	Events.session_started.connect(_on_session_started)
 	Events.player_joined.connect(_on_player_joined)
 	Events.player_left.connect(_on_player_left)
+	Events.ride_started.connect(_on_ride_started)
+	Events.ride_ended.connect(_on_ride_ended)
 	for item in Items.all_items():
 		var count := mini(item.max_stack, 5)
 		TestMenu.add_button(self, "Items", "%d %s" % [count, item.display_name],
 				func() -> void: _ask_to_give.rpc_id(1, item.id, count))
+
+
+## F while riding opens the bags of that bike. On foot it goes through their Interactable.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("bike_bags") and not _riding.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		get_viewport().set_input_as_handled()
+		_screen.open(_riding)
 
 
 ## Call it on every PC, with the same name on each.
@@ -253,6 +264,19 @@ func _ground_below(place: Vector3) -> Vector3:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 			place + Vector3.UP * 1.0, place + Vector3.DOWN * 2.5, 1))
 	return hit.get("position", place)
+
+
+func _on_ride_started(peer_id: int, seat: Node3D, _holds: Array[Node3D]) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		for holder in _places:
+			# The bags are attached to the same part of the bike as the seat.
+			if _places[holder].get_parent() == seat.get_parent():
+				_riding = holder
+
+
+func _on_ride_ended(peer_id: int, _exit: Transform3D) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		_riding = ""
 
 
 func _on_session_started(is_host: bool) -> void:

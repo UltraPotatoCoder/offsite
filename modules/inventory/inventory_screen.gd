@@ -40,7 +40,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("inventory") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			open("")
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("inventory") or event.is_action_pressed("interact") or event.is_action_pressed("pause"):
+	elif ["inventory", "bike_bags", "interact", "pause"].any(func(action: String) -> bool: return event.is_action_pressed(action)):
 		close()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("test_menu"):

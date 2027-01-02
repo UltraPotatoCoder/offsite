@@ -11,6 +11,7 @@ Test scene: `test/bike_test.tscn` (F6), with hills, bumps, a ramp, a kerb, a wal
 | Key | On the bike |
 | --- | --- |
 | E | Get on, and get off when slow |
+| F | Open its bags |
 | W | Throttle |
 | S | Both brakes. Keep holding after stopping to roll back |
 | A, D | Steer |

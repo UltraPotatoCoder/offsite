@@ -11,7 +11,8 @@ Step 2b adds the backpack and the bike bags. Loot follows in Step 4 and bigger b
 | Key | What it does |
 | --- | --- |
 | Tab | Open or close your backpack |
-| E | Open the bags at the back of a bike, or take something from the ground |
+| F | Open or close the bags of the bike next to you, or of the one you ride |
+| E | Take something from the ground |
 | Drag | Move to another slot. The same items stack, and different ones change places |
 | Drag outside the bags | Drop it on the ground |
 | Shift + click | Send it to the other side, when bike bags are open |

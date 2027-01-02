@@ -1,6 +1,6 @@
 class_name Interactable
 extends Area3D
-## Something the player can use with the interact key (E): a bike, a door, loot, a trader.
+## Something the player can use with a key, normally E: a bike, a door, loot, a trader.
 ## Add it to a scene with a CollisionShape3D that covers where you can use it from, and
 ## connect [signal used]. The player module finds it and shows "E  Text" by itself.
 
@@ -12,6 +12,8 @@ signal used(peer_id: int)
 const LAYER := 8
 
 @export var text := "Use"
+## The input action that uses it: "interact" is E, and "bike_bags" is F.
+@export var action: StringName = &"interact"
 ## Where the text floats, seen from this node.
 @export var prompt_position := Vector3(0.0, 1.0, 0.0)
 ## Turn it off while it can't be used, such as a bike that somebody rides.
