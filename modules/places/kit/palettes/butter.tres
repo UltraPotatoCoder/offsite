@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingPalette" format=3]
+
+[ext_resource type="Script" path="res://modules/places/kit/palette.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+wall = Color(0.7686, 0.7098, 0.549, 1)
+wall_low = Color(0.5922, 0.5333, 0.3843, 1)
+inside = Color(0.7098, 0.6863, 0.6275, 1)
+trim = Color(0.702, 0.6784, 0.6157, 1)
+accent = Color(0.9569, 0.7137, 0.1804, 1)
+second = Color(0.4157, 0.498, 0.8235, 1)
+roof = Color(0.4824, 0.4784, 0.4471, 1)
+floor = Color(0.6392, 0.6118, 0.5451, 1)
+sign_board = Color(0.9569, 0.7137, 0.1804, 1)
+sign_text = Color(0.2275, 0.2157, 0.1961, 1)

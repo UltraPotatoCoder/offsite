@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://modules/places/kit/built/police_station.tscn" id="1"]
+[ext_resource type="Script" path="res://modules/places/bare_ground.gd" id="2"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/wardrobe.tscn" id="3"]
+[ext_resource type="Resource" path="res://modules/places/loot/bedroom.tres" id="4"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/crate.tscn" id="5"]
+[ext_resource type="Resource" path="res://modules/places/loot/cargo.tres" id="6"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/cupboard.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://modules/places/containers/shelf.tscn" id="8"]
+[ext_resource type="Resource" path="res://modules/places/loot/fuel_station.tres" id="9"]
+
+[node name="PoliceStation" type="Node3D"]
+
+[node name="Building" parent="." instance=ExtResource("1")]
+
+[node name="Wardrobe1" parent="." instance=ExtResource("3")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 2.9, 0.3, -7.85)
+loot = ExtResource("4")
+
+[node name="Crate1" parent="." instance=ExtResource("5")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 5.2, 0.3, -7.95)
+loot = ExtResource("6")
+
+[node name="Crate2" parent="." instance=ExtResource("5")]
+transform = Transform3D(0.978148, 0, -0.207912, 0, 1, 0, 0.207912, 0, 0.978148, 0.6, 0.3, -10.3)
+loot = ExtResource("6")
+
+[node name="Cupboard1" parent="." instance=ExtResource("7")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -7.55, 0.3, -2.5)
+
+[node name="Cupboard2" parent="." instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3.6, 3.9, -10.55)
+loot = ExtResource("4")
+
+[node name="Shelf1" parent="." instance=ExtResource("8")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 3.3, 3.9, -5.35)
+loot = ExtResource("4")
+
+[node name="Wardrobe2" parent="." instance=ExtResource("3")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -1.6, 3.9, -0.9)
+loot = ExtResource("4")
+
+[node name="Shelf2" parent="." instance=ExtResource("8")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -7.6, 3.9, -0.8)
+loot = ExtResource("9")
+
+[node name="Crate3" parent="." instance=ExtResource("5")]
+transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, -3.2, 7.54, -6.4)
+loot = ExtResource("6")
+
+[node name="BareGround" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.7)
+script = ExtResource("2")
+size = Vector2(25, 30)

@@ -1,0 +1,754 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/places/kit/blueprint.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/kit/part.gd" id="2"]
+[ext_resource type="Resource" path="res://modules/places/kit/palettes/butter.tres" id="3"]
+
+[node name="Workshop" type="Node3D"]
+script = ExtResource("1")
+palette = ExtResource("3")
+near = 200.0
+
+[node name="Hall" type="Node3D" parent="."]
+
+[node name="Office" type="Node3D" parent="."]
+
+[node name="Yard" type="Node3D" parent="."]
+
+[node name="Plants" type="Node3D" parent="."]
+
+[node name="Foundation1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 0.15, -6)
+script = ExtResource("2")
+part = "foundation"
+size = Vector3(16, 1.5, 12)
+
+[node name="Wall1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -9, 0.15, 0)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(2, 4.4, 0)
+
+[node name="WallGarageDoor1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -5.5, 0.15, 0)
+script = ExtResource("2")
+part = "wall_garage_door"
+size = Vector3(5, 4.4, 0)
+
+[node name="Wall2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 0.15, 0)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(2, 4.4, 0)
+
+[node name="WallGarageDoor2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.15, 0)
+script = ExtResource("2")
+part = "wall_garage_door"
+size = Vector3(5, 4.4, 0)
+variant = 3
+
+[node name="Wall3" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5, 0.15, 0)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(2, 4.4, 0)
+variant = 1
+
+[node name="WallWindow1" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10, 0.15, -10)
+script = ExtResource("2")
+part = "wall_window"
+size = Vector3(4, 4.4, 1.9)
+variant = 1
+
+[node name="WallWindow2" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10, 0.15, -6)
+script = ExtResource("2")
+part = "wall_window"
+size = Vector3(4, 4.4, 1.9)
+variant = 3
+
+[node name="WallWindow3" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10, 0.15, -2)
+script = ExtResource("2")
+part = "wall_window"
+size = Vector3(4, 4.4, 1.9)
+variant = 2
+
+[node name="Wall4" type="Node3D" parent="Hall"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 4, 0.15, -12)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(4, 4.4, 0)
+variant = 2
+
+[node name="WallWindow4" type="Node3D" parent="Hall"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 0, 0.15, -12)
+script = ExtResource("2")
+part = "wall_window"
+size = Vector3(4, 4.4, 1.9)
+variant = 1
+
+[node name="WallDoor1" type="Node3D" parent="Hall"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -3, 0.15, -12)
+script = ExtResource("2")
+part = "wall_door"
+size = Vector3(2, 4.4, 0)
+
+[node name="Wall5" type="Node3D" parent="Hall"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -7, 0.15, -12)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(6, 4.4, 0)
+variant = 1
+
+[node name="Wall6" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0.15, -1)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(2, 4.4, 0)
+
+[node name="WallDoor2" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0.15, -5)
+script = ExtResource("2")
+part = "wall_door"
+size = Vector3(2, 4.4, 0)
+variant = 1
+
+[node name="Wall7" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0.15, -3)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(2, 4.4, 0)
+
+[node name="Wall8" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0.15, -9)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(6, 4.4, 0)
+variant = 1
+
+[node name="Corner1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -10, 0.15, 0)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.44, 4.4, 0.44)
+
+[node name="Corner2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0.15, 0)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.44, 4.4, 0.44)
+
+[node name="Corner3" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0.15, -12)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.44, 4.4, 0.44)
+
+[node name="Corner4" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -10, 0.15, -12)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.44, 4.4, 0.44)
+
+[node name="RoofSaw1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 4.55, -6)
+script = ExtResource("2")
+part = "roof_saw"
+size = Vector3(16, 2.1, 12)
+
+[node name="Ramp1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -5.5, 0.15, 0.14)
+script = ExtResource("2")
+part = "ramp"
+size = Vector3(4.2, 0.12, 1.2)
+
+[node name="Ramp2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.15, 0.14)
+script = ExtResource("2")
+part = "ramp"
+size = Vector3(4.2, 0.12, 1.2)
+
+[node name="Ramp3" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -12.6, 0.19, 6.55)
+script = ExtResource("2")
+part = "ramp"
+size = Vector3(2.1, 0.16, 0.9)
+
+[node name="Doorstep1" type="Node3D" parent="Hall"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -3, 0.15, -12.14)
+script = ExtResource("2")
+part = "doorstep"
+size = Vector3(1.8, 0.15, 0.5)
+
+[node name="SignBoard1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 4.85, 0.35)
+script = ExtResource("2")
+part = "sign_board"
+size = Vector3(11, 1.5, 0)
+text = "BIKES + REPAIR"
+
+[node name="BikeLift1" type="Node3D" parent="Hall"]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -7.2, 0.15, -5.5)
+script = ExtResource("2")
+part = "bike_lift"
+variant = 1
+
+[node name="BikeLift2" type="Node3D" parent="Hall"]
+transform = Transform3D(0.990268, 0, -0.139173, 0, 1, 0, 0.139173, 0, 0.990268, -3.6, 0.15, -5.2)
+script = ExtResource("2")
+part = "bike_lift"
+
+[node name="CarLift1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.2, 0.15, -5.6)
+script = ExtResource("2")
+part = "car_lift"
+size = Vector3(3.2, 2.9, 0)
+
+[node name="EngineHoist1" type="Node3D" parent="Hall"]
+transform = Transform3D(-0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866025, -1, 0.15, -8.3)
+script = ExtResource("2")
+part = "engine_hoist"
+
+[node name="ToolBoard1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -7, 1.35, -11.82)
+script = ExtResource("2")
+part = "tool_board"
+size = Vector3(3, 1.2, 0)
+
+[node name="ToolChest1" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -9.4, 0.15, -8.2)
+script = ExtResource("2")
+part = "tool_chest"
+
+[node name="ToolChest2" type="Node3D" parent="Hall"]
+transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, -5.3, 0.15, -7.8)
+script = ExtResource("2")
+part = "tool_chest"
+colour = Color(0.2824, 0.6235, 0.8667, 1)
+
+[node name="Tyres1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.9, 0.15, -11.3)
+script = ExtResource("2")
+part = "tyres"
+variant = 2
+
+[node name="Tyres2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.9, 0.15, -11.3)
+script = ExtResource("2")
+part = "tyres"
+variant = 2
+
+[node name="Tyres3" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.3, 0.15, -9.9)
+script = ExtResource("2")
+part = "tyres"
+
+[node name="Tyres4" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.35, 0.15, -9.1)
+script = ExtResource("2")
+part = "tyres"
+
+[node name="Tyres5" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -9.3, 0.15, -1.2)
+script = ExtResource("2")
+part = "tyres"
+variant = 1
+
+[node name="Post1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 0.15, -6)
+script = ExtResource("2")
+part = "post"
+size = Vector3(0.35, 4.4, 0)
+variant = 1
+
+[node name="CeilingLamp1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -6, 4.55, -4)
+script = ExtResource("2")
+part = "ceiling_lamp"
+
+[node name="CeilingLamp2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2, 4.55, -4)
+script = ExtResource("2")
+part = "ceiling_lamp"
+variant = 1
+
+[node name="CeilingLamp3" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -6, 4.55, -9)
+script = ExtResource("2")
+part = "ceiling_lamp"
+
+[node name="CeilingLamp4" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2, 4.55, -9)
+script = ExtResource("2")
+part = "ceiling_lamp"
+
+[node name="Litter1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 0.15, -6)
+script = ExtResource("2")
+part = "litter"
+size = Vector3(14, 0, 10)
+
+[node name="Stain1" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3.4, 0.18, -3.4)
+script = ExtResource("2")
+part = "stain"
+size = Vector3(2, 0, 1.3)
+
+[node name="Stain2" type="Node3D" parent="Hall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2, 0.18, -5)
+script = ExtResource("2")
+part = "stain"
+size = Vector3(1.6, 0, 2)
+
+[node name="Poster1" type="Node3D" parent="Hall"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -9.86, 1.55, -11)
+script = ExtResource("2")
+part = "poster"
+
+[node name="Foundation2" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9, 0.15, -6)
+script = ExtResource("2")
+part = "foundation"
+size = Vector3(6, 1.5, 8)
+variant = 1
+
+[node name="WallDoor3" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7, 0.15, -2)
+script = ExtResource("2")
+part = "wall_door"
+size = Vector3(2, 3.2, 0)
+
+[node name="WallShopWindow1" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 0.15, -2)
+script = ExtResource("2")
+part = "wall_shop_window"
+size = Vector3(4, 3.2, 0)
+variant = 1
+
+[node name="WallWindow5" type="Node3D" parent="Office"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12, 0.15, -4)
+script = ExtResource("2")
+part = "wall_window"
+size = Vector3(4, 3.2, 0)
+
+[node name="Wall9" type="Node3D" parent="Office"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12, 0.15, -8)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(4, 3.2, 0)
+
+[node name="Wall10" type="Node3D" parent="Office"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 9, 0.15, -10)
+script = ExtResource("2")
+part = "wall"
+size = Vector3(6, 3.2, 0)
+variant = 1
+
+[node name="Corner5" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12, 0.15, -2)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.44, 3.2, 0.44)
+
+[node name="Corner6" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12, 0.15, -10)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.44, 3.2, 0.44)
+
+[node name="Corner7" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.2, 0.15, -2)
+script = ExtResource("2")
+part = "corner"
+size = Vector3(0.5, 3.2, 0.5)
+
+[node name="RoofFlat1" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9.05, 3.35, -6)
+script = ExtResource("2")
+part = "roof_flat"
+size = Vector3(5.8, 0.5, 8)
+
+[node name="Doorstep2" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7, 0.15, -1.86)
+script = ExtResource("2")
+part = "doorstep"
+size = Vector3(1.6, 0.12, 0.5)
+
+[node name="Desk1" type="Node3D" parent="Office"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 9.4, 0.15, -7.4)
+script = ExtResource("2")
+part = "desk"
+variant = 1
+
+[node name="Lockers1" type="Node3D" parent="Office"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11.55, 0.15, -8)
+script = ExtResource("2")
+part = "lockers"
+size = Vector3(1.8, 0, 0)
+variant = 1
+
+[node name="Safe1" type="Node3D" parent="Office"]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 6.6, 0.15, -9.3)
+script = ExtResource("2")
+part = "safe"
+variant = 1
+
+[node name="Poster2" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8.5, 1.35, -9.85)
+script = ExtResource("2")
+part = "poster"
+variant = 2
+
+[node name="CeilingLamp5" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9, 3.35, -5)
+script = ExtResource("2")
+part = "ceiling_lamp"
+
+[node name="Litter2" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9, 0.15, -5.5)
+script = ExtResource("2")
+part = "litter"
+size = Vector3(5, 0, 6)
+
+[node name="Awning1" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 3.1, -1.82)
+script = ExtResource("2")
+part = "awning"
+size = Vector3(4, 0.5, 1.1)
+
+[node name="AirConditioner1" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.5, 3.59, -7.5)
+script = ExtResource("2")
+part = "air_conditioner"
+
+[node name="SolarPanel1" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8, 3.59, -7.5)
+script = ExtResource("2")
+part = "solar_panel"
+
+[node name="SolarPanel2" type="Node3D" parent="Office"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8, 3.59, -5)
+script = ExtResource("2")
+part = "solar_panel"
+
+[node name="WallStripes1" type="Node3D" parent="Office"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.16, 1.1, -8)
+script = ExtResource("2")
+part = "wall_stripes"
+size = Vector3(3.6, 1.9, 0)
+
+[node name="Yard1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 7)
+script = ExtResource("2")
+part = "yard"
+size = Vector3(28, 1, 14)
+
+[node name="SignTower1" type="Node3D" parent="Yard"]
+transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 12, 0, 12)
+script = ExtResource("2")
+part = "sign_tower"
+size = Vector3(3.2, 8.5, 0)
+variant = 2
+text = "REPAIR"
+
+[node name="ShippingContainer1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -12.6, 0.06, 3.6)
+script = ExtResource("2")
+part = "shipping_container"
+variant = 1
+
+[node name="ShippingContainer2" type="Node3D" parent="Yard"]
+transform = Transform3D(0.997564, 0, 0.069756, 0, 1, 0, -0.069756, 0, 0.997564, -15.3, 0, 2.4)
+script = ExtResource("2")
+part = "shipping_container"
+colour = Color(0.4157, 0.498, 0.8235, 1)
+
+[node name="ShippingContainer3" type="Node3D" parent="Yard"]
+transform = Transform3D(0.992546, 0, 0.121869, 0, 1, 0, -0.121869, 0, 0.992546, -13.9, 2.66, 2.9)
+script = ExtResource("2")
+part = "shipping_container"
+colour = Color(0.2392, 0.7529, 0.5569, 1)
+
+[node name="Scrap1" type="Node3D" parent="Yard"]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -12.2, 0, -3.4)
+script = ExtResource("2")
+part = "scrap"
+size = Vector3(3.4, 0, 2.6)
+
+[node name="Scrap2" type="Node3D" parent="Yard"]
+transform = Transform3D(0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, 0.34202, -13, 0, -7.2)
+script = ExtResource("2")
+part = "scrap"
+size = Vector3(3, 0, 2.4)
+
+[node name="Bin1" type="Node3D" parent="Yard"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -11.9, 0, -10.3)
+script = ExtResource("2")
+part = "bin"
+variant = 2
+colour = Color(0.2824, 0.6235, 0.8667, 1)
+
+[node name="Drums1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.9, 0.06, -0.9)
+script = ExtResource("2")
+part = "drums"
+
+[node name="Tyres6" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5, 0.06, 1)
+script = ExtResource("2")
+part = "tyres"
+
+[node name="Tyres7" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.9, 0.06, 0.8)
+script = ExtResource("2")
+part = "tyres"
+variant = 1
+
+[node name="Tyres8" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -9.3, 0.06, 1.1)
+script = ExtResource("2")
+part = "tyres"
+variant = 2
+
+[node name="Pallet1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -10.2, 0.06, -0.8)
+script = ExtResource("2")
+part = "pallet"
+variant = 1
+
+[node name="Charger1" type="Node3D" parent="Yard"]
+transform = Transform3D(0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, 0.5, 12.9, 0.06, 2.6)
+script = ExtResource("2")
+part = "charger"
+
+[node name="AirPump1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, 0.06, 0.9)
+script = ExtResource("2")
+part = "air_pump"
+
+[node name="Bench1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8.9, 0.06, 0.1)
+script = ExtResource("2")
+part = "bench"
+
+[node name="YardLamp1" type="Node3D" parent="Yard"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 7.5, 0, 12.8)
+script = ExtResource("2")
+part = "yard_lamp"
+
+[node name="Cone1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3.4, 0.06, 4.4)
+script = ExtResource("2")
+part = "cone"
+
+[node name="Cone2" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -7.7, 0.06, 5.1)
+script = ExtResource("2")
+part = "cone"
+variant = 1
+
+[node name="Cone3" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.4, 0.06, 4.9)
+script = ExtResource("2")
+part = "cone"
+
+[node name="WireFence1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -12, 0, 13.9)
+script = ExtResource("2")
+part = "wire_fence"
+
+[node name="WireFence2" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -8, 0, 13.9)
+script = ExtResource("2")
+part = "wire_fence"
+variant = 1
+
+[node name="WireFence3" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, 13.9)
+script = ExtResource("2")
+part = "wire_fence"
+
+[node name="WireFence4" type="Node3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -14, 0, 11.9)
+script = ExtResource("2")
+part = "wire_fence"
+
+[node name="WireFence5" type="Node3D" parent="Yard"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -14, 0, 7.9)
+script = ExtResource("2")
+part = "wire_fence"
+
+[node name="Block1" type="Node3D" parent="Yard"]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -1.2, 0, 13.2)
+script = ExtResource("2")
+part = "block"
+size = Vector3(1.5, 1, 1.2)
+
+[node name="ParkingLines1" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0.07, 6.5)
+script = ExtResource("2")
+part = "parking_lines"
+size = Vector3(10.4, 0, 4.6)
+
+[node name="Stain3" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -5, 0.075, 6)
+script = ExtResource("2")
+part = "stain"
+size = Vector3(2, 0, 1.5)
+
+[node name="Stain4" type="Node3D" parent="Yard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0.075, 7)
+script = ExtResource("2")
+part = "stain"
+
+[node name="IvyEdge1" type="Node3D" parent="Plants"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.25, 4.65, -6)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(11, 2.4, 0)
+variant = 1
+
+[node name="IvyEdge2" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -8, 4.7, 0.3)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(4, 1.9, 0)
+
+[node name="IvyEdge3" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.6, 4.95, 0.35)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(3, 2.2, 0)
+variant = 1
+
+[node name="IvyWall1" type="Node3D" parent="Plants"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.15, 0, -9.4)
+script = ExtResource("2")
+part = "ivy_wall"
+size = Vector3(4.5, 4.8, 0)
+
+[node name="IvyWall2" type="Node3D" parent="Plants"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 3.5, 0, -12.15)
+script = ExtResource("2")
+part = "ivy_wall"
+size = Vector3(4.6, 4.6, 0)
+
+[node name="IvyWall3" type="Node3D" parent="Plants"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.15, 0, -3.2)
+script = ExtResource("2")
+part = "ivy_wall"
+size = Vector3(1.6, 3, 0)
+
+[node name="IvyEdge4" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9.4, 4.25, -1.75)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(4.8, 1.3, 0)
+
+[node name="IvyEdge5" type="Node3D" parent="Plants"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.35, 4.25, -6)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(7, 2, 0)
+
+[node name="RoofGreen1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9, 3.6, -4)
+script = ExtResource("2")
+part = "roof_green"
+size = Vector3(5, 0.5, 3)
+
+[node name="IvyEdge6" type="Node3D" parent="Plants"]
+transform = Transform3D(0.992546, 0, 0.121869, 0, 1, 0, -0.121869, 0, 0.992546, -13.9, 5.25, 5.9)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(2.3, 1.4, 0)
+variant = 1
+
+[node name="IvyEdge7" type="Node3D" parent="Plants"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12, 2.75, 3)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(4.6, 1.3, 0)
+
+[node name="Weeds1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.04, 7)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(28, 0.34, 14)
+variant = 1
+
+[node name="Weeds2" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.02, 14.6)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(28, 0.55, 1)
+
+[node name="Weeds3" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -11.5, -0.02, -6)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(3, 0.6, 12)
+
+[node name="Weeds4" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 13, -0.02, -5)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(1.4, 0.6, 12)
+
+[node name="Weeds5" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.02, -13.2)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(22, 0.6, 1.8)
+
+[node name="Bush1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -11.2, 0, -12.4)
+script = ExtResource("2")
+part = "bush"
+size = Vector3(2.4, 1.8, 0)
+
+[node name="Bush2" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 13.2, 0, -8.5)
+script = ExtResource("2")
+part = "bush"
+size = Vector3(2.2, 1.5, 0)
+
+[node name="Bush3" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.8, 0, -13)
+script = ExtResource("2")
+part = "bush"
+size = Vector3(2, 1.4, 0)
+
+[node name="Bush4" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 13.9, 0, 6.5)
+script = ExtResource("2")
+part = "bush"
+size = Vector3(1.7, 1.2, 0)
+
+[node name="Bush5" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -10.5, 0, 12.8)
+script = ExtResource("2")
+part = "bush"
+size = Vector3(1.7, 1.2, 0)
+
+[node name="Sapling1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 13.6, 0, -1.2)
+script = ExtResource("2")
+part = "sapling"
+size = Vector3(3.2, 6.6, 0)
+
+[node name="Sapling2" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -16.5, 0, -3)
+script = ExtResource("2")
+part = "sapling"
+size = Vector3(3.6, 7.6, 0)
+variant = 1
+
+[node name="Sapling3" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -13.9)
+script = ExtResource("2")
+part = "sapling"
+size = Vector3(3.2, 7, 0)
