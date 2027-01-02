@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/races/test/race_test.gd" id="1"]
+[ext_resource type="Script" path="res://modules/races/test/practice_track.gd" id="2"]
+[ext_resource type="PackedScene" path="res://modules/races/race_tracks.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://modules/motorcycle/motorcycle.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://modules/player/capsule_player.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://modules/climate/climate.tscn" id="6"]
+
+[node name="RaceTest" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Climate" parent="." instance=ExtResource("6")]
+hour = 10.0
+
+[node name="Ground" type="StaticBody3D" parent="."]
+script = ExtResource("2")
+
+[node name="RaceTracks" parent="." instance=ExtResource("3")]
+
+[node name="Motorcycle" parent="." instance=ExtResource("4")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -36, 0, 22)
+
+[node name="Player" parent="." instance=ExtResource("5")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -37, 0.1, 20.4)

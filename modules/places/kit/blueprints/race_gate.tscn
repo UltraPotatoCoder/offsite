@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/places/kit/blueprint.gd" id="1"]
+[ext_resource type="Script" path="res://modules/places/kit/part.gd" id="2"]
+[ext_resource type="Resource" path="res://modules/places/kit/palettes/red.tres" id="3"]
+
+[node name="RaceGate" type="Node3D"]
+script = ExtResource("1")
+palette = ExtResource("3")
+near = 160.0
+
+[node name="Frame" type="Node3D" parent="."]
+
+[node name="Things" type="Node3D" parent="."]
+
+[node name="Plants" type="Node3D" parent="."]
+
+[node name="RaceGate1" type="Node3D" parent="Frame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
+script = ExtResource("2")
+part = "race_gate"
+
+[node name="Tyres1" type="Node3D" parent="Things"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -7.35, -0.05, 1.75)
+script = ExtResource("2")
+part = "tyres"
+
+[node name="Tyres2" type="Node3D" parent="Things"]
+transform = Transform3D(0.93969, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.93969, -8.15, -0.05, 1.85)
+script = ExtResource("2")
+part = "tyres"
+
+[node name="Tyres3" type="Node3D" parent="Things"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.4, -0.05, 1.8)
+script = ExtResource("2")
+part = "tyres"
+variant = 1
+
+[node name="Tyres4" type="Node3D" parent="Things"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.35, -0.05, -1.7)
+script = ExtResource("2")
+part = "tyres"
+
+[node name="IvyPost1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.7, 0.5, 0.5)
+script = ExtResource("2")
+part = "ivy_post"
+size = Vector3(0.3, 4.6, 0)
+
+[node name="IvyEdge1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.9, 6.1, 0.6)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(4, 1.5, 0)
+variant = 1
+
+[node name="IvyPost2" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -7.7, 0.5, -0.5)
+script = ExtResource("2")
+part = "ivy_post"
+size = Vector3(0.3, 3, 0)
+
+[node name="IvyEdge2" type="Node3D" parent="Plants"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -6.6, 6.1, -0.6)
+script = ExtResource("2")
+part = "ivy_edge"
+size = Vector3(2.6, 1, 0)
+
+[node name="Weeds1" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.9, 0, 0)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(1.8, 0, 4)
+variant = 2
+
+[node name="Weeds2" type="Node3D" parent="Plants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -7.9, 0, 0)
+script = ExtResource("2")
+part = "weeds"
+size = Vector3(1.8, 0, 4)
+variant = 2
