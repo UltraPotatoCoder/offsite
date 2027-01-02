@@ -6,12 +6,16 @@ extends Node3D
 
 const DATA := "res://modules/big_map/data/"
 const SQUARES := 16
+## Metres across one painted square, and how far the painting reaches from the centre.
+const PAINTED := 32.0
+const HALF_PAINTED := 16000.0
 
 var ground := GroundStream.new()
 var plants := Foliage.new()
 var towns: TownStream
 
 var _water := Node3D.new()
+var _danger: Image
 
 
 static func is_built() -> bool:
@@ -38,6 +42,8 @@ func _ready() -> void:
 	if ResourceLoader.exists(DATA + "towns.res"):
 		towns = TownStream.new(load(DATA + "towns.res"))
 		add_child(towns)
+	if ResourceLoader.exists(DATA + "danger.res"):
+		_danger = load(DATA + "danger.res")
 	if ResourceLoader.exists(DATA + "bridges.scn"):
 		add_child((load(DATA + "bridges.scn") as PackedScene).instantiate())
 	else:
@@ -60,6 +66,17 @@ func ground_kind(place: Vector3) -> int:
 	if is_nan(found.x) or place.y > ground_height(place) + 0.3:
 		return -1
 	return int(found.y if found.z > 0.5 else found.x)
+
+
+## How dangerous a place is, and how good its finds are: 1 is calm, 2 careful, 3 dangerous and
+## 4 deadly. 0 in the sea.
+func danger_at(place: Vector3) -> int:
+	if _danger == null:
+		return 1
+	var cell := Vector2i(((Vector2(place.x, place.z) + Vector2.ONE * HALF_PAINTED) / PAINTED).floor())
+	if not Rect2i(Vector2i.ZERO, _danger.get_size()).has_point(cell):
+		return 0
+	return _danger.get_pixelv(cell).r8
 
 
 ## The body whose surroundings get solid ground. Until this is called it is the camera.

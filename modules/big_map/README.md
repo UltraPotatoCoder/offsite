@@ -4,7 +4,7 @@ Builds the island, a map of 32 x 32 km. It has no name yet. **The game does not 
 
 | File in `build/` | What it is |
 | --- | --- |
-| `painting.json` | What the map painter saved: land and sea, biomes and rough heights, in squares of 32 m, and extra bridges. Painted by Rodrigo, who may still change it. |
+| `painting.json` | What the map painter saved: land and sea, biomes, rough heights and how dangerous each place is, in squares of 32 m, and extra bridges. Painted by Rodrigo, who may still change it. |
 | `layout.gd` | Where the players start, rivers, towns, landmarks, roads and places shaped by hand. A first suggestion, around the three cities of the painting. |
 | `tracks.gd` | The two dirt bike tracks, with every jump. |
 | `build_map.gd` | Makes the map out of those two. |
@@ -52,7 +52,7 @@ In both, key 0 goes to the start, 1 to 3 to the cities, 4 and 5 to the dirt bike
 godot --path . res://modules/big_map/test/ride_island.tscn -- "--ride=The Snakepit" --laps=2
 ```
 
-`island.gd` holds all of it together. It answers the same questions as `World`.
+`island.gd` holds all of it together. It answers the same questions as `World`, and `danger_at` says how dangerous a place is, for loot, animals and enemies. Nothing uses that yet.
 
 ## How it works
 

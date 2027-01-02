@@ -71,6 +71,8 @@ var _coarse := 4096
 var _painting: RID
 var _painting_side := 0
 var _painted_biomes := PackedByteArray()
+## How dangerous each painted square is, 1 to 4, and 0 in the sea.
+var _painted_danger := PackedByteArray()
 var _painting_cell := 32.0
 var _eroded_buffer: RID
 var _eroded_side := 0 # 0 before the erosion
@@ -162,6 +164,9 @@ func _build() -> void:
 		towns.plots = _towns.plots
 		towns.things = _towns.things
 		ResourceSaver.save(towns, OUTPUT + "towns.res", ResourceSaver.FLAG_COMPRESS)
+		if not _painted_danger.is_empty():
+			var danger := Image.create_from_data(_painting_side, _painting_side, false, Image.FORMAT_L8, _painted_danger)
+			ResourceSaver.save(danger, OUTPUT + "danger.res", ResourceSaver.FLAG_COMPRESS)
 	if not dump.is_empty():
 		_ground = _coarse_map(Pass.SHAPE)
 		_dump(dump)
@@ -327,6 +332,7 @@ func _read_painting(file: String) -> bool:
 		printerr("The painting does not have %d squares: " % count, file)
 		return false
 	_painted_biomes = biomes
+	_painted_danger = _unpacked(painted.get("risk", ""), count)
 	if levels.is_empty():
 		levels.resize(count) # all 0: the biome decides
 	var cells := PackedByteArray()

@@ -162,6 +162,8 @@ func _follow(delta: float) -> void:
 				_bike.ask_to_ride()
 		return
 	_seconds += delta
+	if _bike.fuel < 1.0:
+		_bike.add_fuel(100.0) # a tank only lasts about 17 km
 	var line: PackedVector3Array = _ride["line"]
 	var here := Vector2(_bike.global_position.x, _bike.global_position.z)
 	while _at < line.size() - 2 and here.distance_squared_to(_flat(line[_at + 1])) < here.distance_squared_to(_flat(line[_at])):
