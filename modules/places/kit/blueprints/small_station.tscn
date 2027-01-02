@@ -226,7 +226,7 @@ size = Vector3(1, 0, 1.4)
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -4, 0.06, -2.45)
 script = ExtResource("2")
 part = "drinks_machine"
-colour = Color(0.5608, 0.7255, 0.6588, 1)
+colour = Color(0.3843, 0.7686, 0.6275, 1)
 
 [node name="Bench1" type="Node3D" parent="Things"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4, 0.06, -2.5)
@@ -298,7 +298,7 @@ transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -5
 script = ExtResource("2")
 part = "drums"
 variant = 1
-colour = Color(0.8118, 0.4549, 0.3765, 1)
+colour = Color(0.9412, 0.4784, 0.3529, 1)
 
 [node name="CeilingLamp1" type="Node3D" parent="Things"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2.5, 3.38, -5)

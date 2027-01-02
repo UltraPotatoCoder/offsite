@@ -227,7 +227,7 @@ part = "tool_chest"
 transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, -5.3, 0.15, -7.8)
 script = ExtResource("2")
 part = "tool_chest"
-colour = Color(0.4941, 0.651, 0.749, 1)
+colour = Color(0.2824, 0.6235, 0.8667, 1)
 
 [node name="Tyres1" type="Node3D" parent="Hall"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.9, 0.15, -11.3)
@@ -464,13 +464,13 @@ variant = 1
 transform = Transform3D(0.997564, 0, 0.069756, 0, 1, 0, -0.069756, 0, 0.997564, -15.3, 0, 2.4)
 script = ExtResource("2")
 part = "shipping_container"
-colour = Color(0.549, 0.5608, 0.7098, 1)
+colour = Color(0.4157, 0.498, 0.8235, 1)
 
 [node name="ShippingContainer3" type="Node3D" parent="Yard"]
 transform = Transform3D(0.992546, 0, 0.121869, 0, 1, 0, -0.121869, 0, 0.992546, -13.9, 2.66, 2.9)
 script = ExtResource("2")
 part = "shipping_container"
-colour = Color(0.498, 0.702, 0.6118, 1)
+colour = Color(0.2392, 0.7529, 0.5569, 1)
 
 [node name="Scrap1" type="Node3D" parent="Yard"]
 transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -12.2, 0, -3.4)
@@ -489,7 +489,7 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -11.9, 0, -10.3)
 script = ExtResource("2")
 part = "bin"
 variant = 2
-colour = Color(0.4941, 0.651, 0.749, 1)
+colour = Color(0.2824, 0.6235, 0.8667, 1)
 
 [node name="Drums1" type="Node3D" parent="Yard"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.9, 0.06, -0.9)
