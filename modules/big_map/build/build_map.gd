@@ -13,6 +13,7 @@ extends SceneTree
 const Layout := preload("res://modules/big_map/build/layout.gd")
 const Tracks := preload("res://modules/big_map/build/tracks.gd")
 const Router := preload("res://modules/big_map/build/road_router.gd")
+const Planner := preload("res://modules/big_map/build/town_planner.gd")
 
 const HERE := "res://modules/big_map/build/"
 const OUTPUT := "res://modules/big_map/data/"
@@ -69,6 +70,7 @@ var _coarse := 4096
 ## The softened painting, and what erosion changed, on the graphics card.
 var _painting: RID
 var _painting_side := 0
+var _painted_biomes := PackedByteArray()
 var _painting_cell := 32.0
 var _eroded_buffer: RID
 var _eroded_side := 0 # 0 before the erosion
@@ -82,6 +84,7 @@ var _rivers: Array[Dictionary] = []
 var _roads: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
 var _tracks: Array[Dictionary] = []
+var _towns := Planner.new()
 ## Bridges that were drawn in the painter: x, z, x2, z2 in metres, and text.
 var _drawn_bridges: Array[Dictionary] = []
 ## Road points by square of 32 m: x, z, height, 1 on a bridge.
@@ -142,6 +145,8 @@ func _build() -> void:
 	for plan in Tracks.TRACKS:
 		_trace_track(plan)
 	_say("%d roads and %d tracks" % [_roads.size(), _tracks.size()])
+	_plan_towns()
+	_say("%d streets and %d buildings" % [_towns.streets.size(), _towns.plots.size()])
 	if only.has_area():
 		for region: Vector2i in _has_land.keys():
 			if not only.has_point(region):
@@ -151,8 +156,12 @@ func _build() -> void:
 	if not draft:
 		var paths := MapPaths.new()
 		paths.rivers = _rivers
-		paths.roads = _roads + _tracks
+		paths.roads = _roads + _towns.streets + _tracks
 		ResourceSaver.save(paths, OUTPUT + "paths.res", ResourceSaver.FLAG_COMPRESS)
+		var towns := MapTowns.new()
+		towns.plots = _towns.plots
+		towns.things = _towns.things
+		ResourceSaver.save(towns, OUTPUT + "towns.res", ResourceSaver.FLAG_COMPRESS)
 	if not dump.is_empty():
 		_ground = _coarse_map(Pass.SHAPE)
 		_dump(dump)
@@ -207,7 +216,7 @@ func _run_region(region: Vector2i, spacing: float, size: int, passes: Array[Pass
 	var corner := Vector2(region) * REGION_METRES - Vector2(HALF_MAP, HALF_MAP)
 	var area := Rect2(corner, Vector2(REGION_METRES, REGION_METRES))
 	var rivers := _segments(_rivers, area.grow(950.0))
-	var roads := _segments(_roads, area.grow(110.0), _spots)
+	var roads := _segments(_roads + _towns.streets + _tracks, area.grow(110.0), _spots)
 	var bordered := (size + 2) * (size + 2)
 	var cells := int(REGION_METRES / 8.0)
 	var buffers: Array[RID] = [
@@ -269,7 +278,7 @@ func _segments(paths: Array[Dictionary], area: Rect2, spots: Array[Dictionary] =
 		if area.grow(100.0).intersects(Rect2(from, Vector2.ZERO).expand(to).grow(spot["reach"])):
 			data.append_array([from.x, from.y, spot["height"], spot["reach"], to.x, to.y, spot["height"], spot["reach"],
 					spot.get("paved", 1.0), 0.0, spot["code"], spot.get("keep", 0.12)])
-	for path in paths + (_tracks if paths == _roads else [] as Array[Dictionary]):
+	for path in paths:
 		var points: PackedVector3Array = path["points"]
 		for i in points.size() - 1:
 			var a := points[i]
@@ -286,7 +295,7 @@ func _segments(paths: Array[Dictionary], area: Rect2, spots: Array[Dictionary] =
 			else:
 				var in_air: bool = path["bridge"][i] == 1 and path["bridge"][i + 1] == 1
 				data.append_array([a.x, a.z, a.y, path["width"], b.x, b.z, b.y, path["width"],
-						float(path["paved"]), float(in_air), 0.0, 0.0])
+						float(path["paved"]), float(in_air), 0.0, float(path.has("street"))])
 	if data.is_empty():
 		data.resize(12) # an empty buffer is not allowed
 		data[0] = NAN
@@ -317,6 +326,7 @@ func _read_painting(file: String) -> bool:
 	if biomes.is_empty():
 		printerr("The painting does not have %d squares: " % count, file)
 		return false
+	_painted_biomes = biomes
 	if levels.is_empty():
 		levels.resize(count) # all 0: the biome decides
 	var cells := PackedByteArray()
@@ -803,6 +813,27 @@ func _even_towns() -> void:
 		_spots.append({ "at": at, "to": at, "reach": reach, "height": sum / count, "code": 5.0 })
 
 
+## Streets and buildings, and even ground below each building.
+func _plan_towns() -> void:
+	const CITY := 8
+	_towns.roads = _roads
+	_towns.ground_at = _ground_at
+	_towns.is_dry = _is_dry
+	_towns.is_city = func(place: Vector2) -> bool:
+		var cell := Vector2i((place / _painting_cell + Vector2.ONE * _painting_side / 2.0).floor())
+		return _painted_biomes[cell.y * _painting_side + cell.x] == CITY
+	_towns.plan(Layout.TOWNS)
+	for plot in _towns.plots:
+		var size: Vector2 = plot["size"]
+		var along := Basis(Vector3.UP, plot["turn"]) * (Vector3.RIGHT if size.x > size.y else Vector3.BACK)
+		var reach := minf(size.x, size.y) / 2.0
+		var half := Vector2(along.x, along.z) * maxf(maxf(size.x, size.y) / 2.0 - reach, 0.1)
+		_spots.append({
+			"at": plot["middle"] - half, "to": plot["middle"] + half, "reach": reach * 1.25,
+			"height": plot["at"].y - 0.1, "code": 7.0, "paved": 0.0,
+		})
+
+
 ## Gives every yard the height of the road beside it, or else of the ground.
 func _level_yards() -> void:
 	for spot in _spots:
@@ -1213,6 +1244,10 @@ func _dump(folder: String) -> void:
 	for road in _roads + _tracks:
 		all["roads"].append({ "name": road["name"], "paved": road["paved"], "points": _plain(road["points"]),
 				"bridge": Array(road["bridge"]) })
+	all["streets"] = _towns.streets.map(func(street: Dictionary) -> Array: return _plain(street["points"]))
+	all["plots"] = _towns.plots.map(func(plot: Dictionary) -> Array:
+		return [plot["what"], plot["town"], plot["middle"].x, plot["middle"].y, plot["turn"], plot["size"].x, plot["size"].y, plot["at"].y])
+	all["things"] = _towns.things.map(func(thing: Dictionary) -> Array: return [thing["what"], thing["at"].x, thing["at"].y, thing["at"].z])
 	FileAccess.open(folder.path_join("paths.json"), FileAccess.WRITE).store_string(JSON.stringify(all))
 
 
@@ -1230,13 +1265,19 @@ func _draw_paths(picture: Image) -> void:
 			var wide := maxi(2, roundi(2.0 * river["widths"][i] / _coarse_spacing))
 			var pixel := Vector2i((Vector2(point.x, point.z) + Vector2(HALF_MAP, HALF_MAP)) / _coarse_spacing)
 			picture.fill_rect(Rect2i(pixel - Vector2i.ONE * (wide / 2), Vector2i(wide, wide)), Color("3f86a5"))
-	for road in _roads + _tracks:
+	for plot in _towns.plots:
+		var pixel := Vector2i((plot["middle"] + Vector2(HALF_MAP, HALF_MAP)) / _coarse_spacing)
+		picture.fill_rect(Rect2i(pixel, Vector2i.ONE * (1 if plot["what"] == "house" else 2)), Color("5b3a34"))
+	for road in _roads + _towns.streets + _tracks:
 		var points: PackedVector3Array = road["points"]
 		for i in points.size() - 1:
-			for part in 3:
-				var place := points[i].lerp(points[i + 1], part / 3.0)
+			var parts := maxi(ceili(points[i].distance_to(points[i + 1]) / 5.0), 1)
+			for part in parts:
+				var place := points[i].lerp(points[i + 1], float(part) / parts)
 				var pixel := Vector2i((Vector2(place.x, place.z) + Vector2(HALF_MAP, HALF_MAP)) / _coarse_spacing)
 				var colour := Color("f4d35e") if road["paved"] else Color("e8e0d0")
 				if road["bridge"][i] == 1:
 					colour = Color("e4572e")
-				picture.fill_rect(Rect2i(pixel, Vector2i(2, 2) if road["paved"] else Vector2i.ONE), colour)
+				elif road.has("street"):
+					colour = Color("d9d4c7")
+				picture.fill_rect(Rect2i(pixel, Vector2i(2, 2) if road["paved"] and not road.has("street") else Vector2i.ONE), colour)

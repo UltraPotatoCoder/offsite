@@ -15,6 +15,8 @@ const float NONE = 1e6;
 const float RAISED = 1.0, CLEARED = 2.0, LOWERED = 4.0, EVENED = 5.0;
 // A piece of a dirt bike track, which is in the same list.
 const float TRACK = 6.0;
+// The ground below a building.
+const float PLOT = 7.0;
 
 struct Segment {
 	vec4 from; // x, z, height, half width
@@ -308,15 +310,6 @@ void shape(ivec2 cell) {
 		h += crags * (5.0 * fbm(p / 46.0, 4) + 3.0 * abs(noised(p / 21.0).x));
 	}
 
-	// Streets in the city, on a grid turned a little so it does not look like a chessboard.
-	float street = NONE;
-	if (share[CITY] > 0.45) {
-		vec2 grid = mat2(0.974, 0.225, -0.225, 0.974) * p;
-		vec2 lines = abs(fract(grid / vec2(130.0, 100.0) + 0.5) - 0.5) * vec2(130.0, 100.0);
-		street = min(lines.x, lines.y) - 6.0;
-		if (bank < 25.0 || coast < 60.0) street = NONE;
-	}
-
 	// Hills and gaps made by hand.
 	for (int i = 0; i < params.road_count; i++) {
 		if (roads[i].info.z != RAISED && roads[i].info.z != LOWERED && roads[i].info.z != EVENED) continue;
@@ -341,16 +334,19 @@ void shape(ivec2 cell) {
 
 	// Roads.
 	vec2 road = vec2(NONE);
+	float street = NONE;
 	float road_weight = 0.0, road_sum = 0.0, best = NONE, target = h;
 	for (int i = 0; i < params.road_count; i++) {
-		if (roads[i].info.z != 0.0) continue;
+		if (roads[i].info.z != 0.0 && roads[i].info.z != PLOT) continue;
 		float along;
 		float d = nearest(p, roads[i].from, roads[i].to, along);
 		if (d > 90.0) continue;
 		vec2 here = mix(roads[i].from.zw, roads[i].to.zw, along);
 		float edge = d - here.y;
 		if (roads[i].info.y > 0.5) continue;
-		if (roads[i].info.x > 0.5) road.x = min(road.x, edge);
+		if (roads[i].info.z == PLOT) ;
+		else if (roads[i].info.w > 0.5) street = min(street, edge);
+		else if (roads[i].info.x > 0.5) road.x = min(road.x, edge);
 		else road.y = min(road.y, edge);
 		float near = 1.0 / pow(max(d, 0.05), 5.0);
 		road_sum += here.x * near;
@@ -568,7 +564,7 @@ void place(ivec2 cell, int layer) {
 
 	for (int k = 0; k < params.road_count; k++) {
 		float along;
-		if (roads[k].info.z == CLEARED && nearest(p, roads[k].from, roads[k].to, along) < roads[k].from.w) return;
+		if ((roads[k].info.z == CLEARED || roads[k].info.z == PLOT) && nearest(p, roads[k].from, roads[k].to, along) < roads[k].from.w) return;
 	}
 
 	int type = 0;

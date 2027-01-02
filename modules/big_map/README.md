@@ -10,6 +10,7 @@ Builds the island, a map of 32 x 32 km. It has no name yet. **The game does not 
 | `build_map.gd` | Makes the map out of those two. |
 | `painting.comp`, `terrain.comp`, `erosion.comp` | The steps that run on the graphics card. |
 | `road_router.gd` | Finds the way for each road. |
+| `town_planner.gd` | Lays out streets, buildings, lamp posts and wrecks in the cities and villages. How many of each, and where, is at the top. |
 | `build_bridges.gd` | Makes the bridges. Run it after the map. |
 
 ## Build it
@@ -60,13 +61,15 @@ godot --path . res://modules/big_map/test/ride_island.tscn -- "--ride=The Snakep
 3. Rivers find their level, and cut their valleys.
 4. Erosion raises the high hills and mountains, and cuts small valleys into them.
 5. Cities, villages and dirt bike tracks get even ground, and roads find a way around steep ground. A road that meets an earlier one follows it. Paved roads cross rivers and the sea on bridges. A bridge that was drawn in the painter goes straight from bank to bank, also over a canyon, and gets roads to the nearest ones on both sides. The tracks are laid last, with their jumps and banked corners.
-6. Textures, colours, trees and rocks. These rules are the same as in `modules/world/build/terrain.comp`.
+6. The three cities get streets, and every street and village road gets buildings beside it, on even ground. `map_towns.gd` holds where everything stands, and `town_stream.gd` puts it there around the camera.
+7. Textures, colours, trees and rocks. These rules are the same as in `modules/world/build/terrain.comp`.
 
 Squares with only open sea are left out: 132 of 256 have land.
 
 ## What does not work yet
 
 - There is no grass yet.
-- There are no buildings in the towns. Streets are only painted on the ground.
+- The towns use the buildings that the game already has. The models of `flows/building-kit` take their place by themselves where they are in `modules/places`: until then a shop stands where a supermarket or workshop will be.
+- Nobody has measured how fast the cities run.
 - Nothing places the landmarks.
 - `data/` has to go to other PCs in some way before the game can use this map.

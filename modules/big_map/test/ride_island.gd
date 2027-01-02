@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 func _list_rides() -> void:
 	var paths: MapPaths = load(Island.DATA + "paths.res")
 	for road in paths.roads:
-		if _options["ride"] != road["name"] and not (_options["ride"] == "all" and road["paved"]):
+		if _options["ride"] != road["name"] and not (_options["ride"] == "all" and road["paved"] and not road.has("street")):
 			continue
 		var is_track := road.has("leans")
 		var curve := Curve3D.new()

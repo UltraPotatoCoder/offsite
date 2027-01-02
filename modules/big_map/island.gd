@@ -1,6 +1,6 @@
 class_name Island
 extends Node3D
-## The island: ground, plants, water and bridges, loaded around the camera. It answers the
+## The island: ground, plants, water, bridges and towns, loaded around the camera. It answers the
 ## same questions as World, so that it can take its place later. Needs the files that
 ## build/build_map.gd makes.
 
@@ -9,6 +9,7 @@ const SQUARES := 16
 
 var ground := GroundStream.new()
 var plants := Foliage.new()
+var towns: TownStream
 
 var _water := Node3D.new()
 
@@ -34,6 +35,9 @@ func _ready() -> void:
 	add_child(plants)
 	add_child(ground)
 	add_child(_water)
+	if ResourceLoader.exists(DATA + "towns.res"):
+		towns = TownStream.new(load(DATA + "towns.res"))
+		add_child(towns)
 	if ResourceLoader.exists(DATA + "bridges.scn"):
 		add_child((load(DATA + "bridges.scn") as PackedScene).instantiate())
 	else:
@@ -64,4 +68,4 @@ func set_solid_around(body: Node3D) -> void:
 
 
 func is_settled() -> bool:
-	return ground.is_settled() and plants.is_settled()
+	return ground.is_settled() and plants.is_settled() and (towns == null or towns.is_settled())
