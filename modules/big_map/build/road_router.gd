@@ -52,6 +52,8 @@ func setup(ground: PackedFloat32Array, side: int, spacing: float, water: Diction
 ## The way past all stops, in the pieces that do not follow a road that is there already.
 func route(plan: Array) -> Array[PackedVector2Array]:
 	var stops := plan.map(_easier_stop)
+	for end: int in [0, stops.size() - 1]:
+		stops[end] = _on_road(stops[end])
 	_cells = []
 	for i in stops.size() - 1:
 		_cells.append_array(get_id_path(Vector2i((stops[i] / CELL).round()), Vector2i((stops[i + 1] / CELL).round())))
@@ -71,6 +73,32 @@ func route(plan: Array) -> Array[PackedVector2Array]:
 	if piece.size() > 1:
 		pieces.append(_rounded(piece))
 	return pieces.filter(func(line: PackedVector2Array) -> bool: return line.size() > 2)
+
+
+## The way from a place to the first cell with a road on the way to a goal. Nothing if that
+## way is through water. It sets off in the given direction, without a sharp turn.
+func link(start: Vector2, goal: Vector2, way: Vector2) -> PackedVector2Array:
+	const TURN := 3
+	var first := Vector2i((start / CELL).round())
+	for x in range(-TURN, TURN + 1):
+		for z in range(-TURN, TURN + 1):
+			var cell := first + Vector2i(x, z)
+			if region.has_point(cell) and not _used.has(cell) and cell != first and Vector2(x, z).normalized().dot(way) < 0.35:
+				set_point_solid(cell)
+	_cells = []
+	for cell in get_id_path(Vector2i((start / CELL).round()), Vector2i((goal / CELL).round())):
+		_cells.append(cell)
+		if _used.has(cell):
+			break
+		if _cells.size() > 1 and (_water.has(cell) or _height(cell) < 0.5):
+			return PackedVector2Array()
+	var line := PackedVector2Array()
+	for cell in _cells:
+		line.append(Vector2(cell) * CELL)
+	if line.size() < 2:
+		return PackedVector2Array([start, goal])
+	line[0] = start
+	return _rounded(line)
 
 
 ## Remembers where this road went, for the next ones.
@@ -94,13 +122,12 @@ func _rounded(line: PackedVector2Array) -> PackedVector2Array:
 
 ## Cuts out stretches where a road goes somewhere and comes back the same way.
 func _without_dead_ends(line: Array[Vector2i]) -> Array[Vector2i]:
-	const LEAST_STEPS := 7
 	var kept: Array[Vector2i] = []
 	var i := 0
 	while i < line.size():
 		kept.append(line[i])
 		var next := i + 1
-		for j in range(line.size() - 1, i + LEAST_STEPS, -1):
+		for j in range(line.size() - 1, i + 1, -1):
 			if Vector2(line[j] - line[i]).length() < 1.1:
 				next = j
 				break
@@ -122,6 +149,24 @@ func _easier_stop(stop: Vector2) -> Vector2:
 			if not _water.has(other) and _height(other) > 1.5 and _height(other) < _height(best):
 				best = other
 	return Vector2(best) * CELL
+
+
+## The nearest cell with an earlier road, or the same place if there is none near. Roads are
+## cut short where they would turn round at a stop, so they do not all reach theirs.
+func _on_road(stop: Vector2) -> Vector2:
+	const REACH := 8
+	var cell := Vector2i((stop / CELL).round())
+	if _used.has(cell):
+		return stop
+	var best := stop
+	var gap := INF
+	for x in range(-REACH, REACH + 1):
+		for z in range(-REACH, REACH + 1):
+			var far := Vector2(x, z).length()
+			if far < gap and _used.has(cell + Vector2i(x, z)):
+				gap = far
+				best = Vector2(cell + Vector2i(x, z)) * CELL
+	return best
 
 
 ## The nearest land to a stop that is in the sea, for when the coast was painted anew.

@@ -24,6 +24,8 @@ var _player: CapsulePlayer
 ## Where the player has to go once there is ground: x, z and the way to look in degrees.
 var _going_to := Vector3.INF
 var _waited := 0.0
+## The height of the road there, which is above the ground on a bridge.
+var _road_height := -INF
 
 ## The rides that are left, and the one that is going.
 var _rides: Array[Dictionary] = []
@@ -75,8 +77,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Holds the player and the bike in the air until the ground below is there.
-func _go_to(place: Vector3) -> void:
+func _go_to(place: Vector3, road_height := -INF) -> void:
 	_going_to = place
+	_road_height = road_height
 	_waited = 0.0
 	_put(300.0)
 
@@ -96,7 +99,7 @@ func _physics_process(delta: float) -> void:
 		_waited += delta
 		var height := _island.ground.ground_height(Vector3(_going_to.x, 0.0, _going_to.y))
 		var ready := not is_nan(height) and _island.is_settled() and _waited > 1.0
-		_put(height if ready else 300.0)
+		_put(maxf(height, _road_height) if ready else 300.0)
 		if ready:
 			_going_to = Vector3.INF
 	elif not _ride.is_empty():
@@ -114,7 +117,7 @@ func _list_rides() -> void:
 		var curve := Curve3D.new()
 		for lap in int(_options.get("laps", "1")) if is_track else 1:
 			for point: Vector3 in road["points"]:
-				curve.add_point(Vector3(point.x, 0.0, point.z))
+				curve.add_point(point)
 		var line := PackedVector3Array()
 		for i in int(curve.get_baked_length() / STEP) + 1:
 			line.append(curve.sample_baked(i * STEP))
@@ -136,7 +139,7 @@ func _start_ride(metres: float) -> void:
 	_stuck = 0.0
 	_air = 0.0
 	_player.set_physics_process(true)
-	_go_to(Vector3(line[_at].x, line[_at].z, rad_to_deg(atan2(way.x, -way.z))))
+	_go_to(Vector3(line[_at].x, line[_at].z, rad_to_deg(atan2(way.x, -way.z))), line[_at].y)
 
 
 func _metres() -> float:

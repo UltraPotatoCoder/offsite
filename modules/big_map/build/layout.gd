@@ -145,7 +145,7 @@ const RIVERS: Array[Dictionary] = [
 ]
 
 ## Where the players start: the south beach beside the canyon. "heading" is 0 for north.
-const START := { "at": Vector2(3100, 13165), "heading": 20.0 }
+const START := { "at": Vector2(3100, 13165), "heading": 250.0 }
 
 ## "size" is 1 for a village and 3 for one of the three cities, which stand where the
 ## painting has them. The ground is evened out there.

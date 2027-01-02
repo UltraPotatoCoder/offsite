@@ -37,6 +37,8 @@ const SEA_BRIDGE := -1.5
 const SEA_CLEARANCE := 9.0
 const SAMPLE := 12.0 # metres between points on rivers and roads
 const TRACK_SAMPLE := 2.0 # and on dirt bike tracks, which have jumps
+## The point of a track with the start line, behind the last banked corner.
+const START_LINE := 8
 
 ## Steps of erosion with points every 64, 32, 16 and 8 m. A draft does only the first two. The coarse ones lay out the
 ## big valleys, the fine ones add the small. Then how far the ground rises in each step,
@@ -80,6 +82,8 @@ var _rivers: Array[Dictionary] = []
 var _roads: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
 var _tracks: Array[Dictionary] = []
+## Bridges that were drawn in the painter: x, z, x2, z2 in metres, and text.
+var _drawn_bridges: Array[Dictionary] = []
 ## Road points by square of 32 m: x, z, height, 1 on a bridge.
 var _road_squares: Dictionary[Vector2i, PackedVector4Array] = {}
 ## Points of rivers with water by square of 128 m: x, z, height, distance to the bank.
@@ -264,7 +268,7 @@ func _segments(paths: Array[Dictionary], area: Rect2, spots: Array[Dictionary] =
 		var to: Vector2 = spot.get("to", from)
 		if area.grow(100.0).intersects(Rect2(from, Vector2.ZERO).expand(to).grow(spot["reach"])):
 			data.append_array([from.x, from.y, spot["height"], spot["reach"], to.x, to.y, spot["height"], spot["reach"],
-					1.0, 0.0, spot["code"], spot.get("keep", 0.12)])
+					spot.get("paved", 1.0), 0.0, spot["code"], spot.get("keep", 0.12)])
 	for path in paths + (_tracks if paths == _roads else [] as Array[Dictionary]):
 		var points: PackedVector3Array = path["points"]
 		for i in points.size() - 1:
@@ -304,6 +308,9 @@ func _read_painting(file: String) -> bool:
 	var painted: Dictionary = saved
 	_painting_side = int(painted.get("grid", 1000))
 	_painting_cell = float(painted.get("cell", 32.0))
+	for pin: Dictionary in painted.get("pins", []):
+		if pin.get("kind", "") == "bridge":
+			_drawn_bridges.append(pin)
 	var count := _painting_side * _painting_side
 	var biomes := _unpacked(painted["cells"], count)
 	var levels := _unpacked(painted.get("high", ""), count)
@@ -583,6 +590,102 @@ func _trace_roads() -> void:
 		for route in router.route(plan["points"]):
 			_add_road(plan, route)
 		router.mark(used)
+	for i in _drawn_bridges.size():
+		_trace_drawn_bridge(_drawn_bridges[i], "Drawn bridge %d" % (i + 1), water, used)
+
+
+## A road over a bridge that was drawn in the painter, with a way to the roads on both sides.
+func _trace_drawn_bridge(drawn: Dictionary, label: String, water: Dictionary[Vector2i, bool],
+		used: Dictionary[Vector2i, bool]) -> void:
+	const APPROACH := 32.0
+	var ends := PackedVector2Array([Vector2(drawn["x"], drawn["z"]), Vector2(drawn["x2"], drawn["z2"])])
+	if not str(drawn.get("text", "")).is_empty():
+		label = drawn["text"]
+	if _has_bridge(ends[0], ends[1]):
+		_say("%s: a road has a bridge there already" % label)
+		return
+	var way := (ends[1] - ends[0]).normalized()
+	ends[0] = _on_land(ends[0], -way)
+	ends[1] = _on_land(ends[1], way)
+	var line := PackedVector2Array()
+	var steps := maxi(ceili(ends[0].distance_to(ends[1]) / Router.CELL), 1)
+	for i in steps + 1:
+		line.append(ends[0].lerp(ends[1], float(i) / steps))
+	for side: int in [0, 1]:
+		var outward := way if side == 1 else -way
+		var start := ends[side] + outward * APPROACH
+		if not _is_dry(start):
+			start = ends[side]
+		var link := _way_to_roads(start, outward, water, used)
+		if link.is_empty():
+			_say("%s: no road near (%d, %d)" % [label, start.x, start.y])
+			link = [start, start + outward * APPROACH] if _is_dry(start + outward * APPROACH) else [start]
+		if start == ends[side]:
+			link.remove_at(0)
+		if side == 0:
+			link.reverse()
+			line = link + line
+		else:
+			line.append_array(link)
+	_add_road({ "name": label, "paved": true, "deck": ends }, line)
+
+
+## If an earlier road crosses on a bridge about here, in about the same direction.
+func _has_bridge(from: Vector2, to: Vector2) -> bool:
+	const NEAR := 60.0
+	for road in _roads:
+		var points: PackedVector3Array = road["points"]
+		for i in range(1, points.size()):
+			if road["bridge"][i] == 0:
+				continue
+			var here := Vector2(points[i].x, points[i].z)
+			if here.distance_to(Geometry2D.get_closest_point_to_segment(here, from, to)) > NEAR:
+				continue
+			var along := here - Vector2(points[i - 1].x, points[i - 1].z)
+			if absf(along.normalized().dot((to - from).normalized())) > 0.75:
+				return true
+	return false
+
+
+func _is_dry(place: Vector2) -> bool:
+	return _ground_at(place) > 1.2 and _river_at(place).get("gap", 60.0) > 7.0
+
+
+## The first dry place from here on, or the same place if there is none near.
+func _on_land(place: Vector2, way: Vector2) -> Vector2:
+	for metres in range(0, 400, 8):
+		if _is_dry(place + way * metres):
+			return place + way * metres
+	return place
+
+
+## The shortest way from a place to a paved road that stays out of the water, or nothing. It
+## sets off in the given direction.
+func _way_to_roads(start: Vector2, way: Vector2, water: Dictionary[Vector2i, bool], used: Dictionary[Vector2i, bool]) -> PackedVector2Array:
+	const FARTHEST := 5000.0
+	var goals: Array[Vector2] = []
+	for road in _roads:
+		var point := _nearest_point(road, start)
+		var goal := Vector2(point.x, point.z)
+		if road["paved"] and goal.distance_to(start) < FARTHEST:
+			goals.append(goal)
+	goals.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		return a.distance_squared_to(start) < b.distance_squared_to(start))
+	var best := PackedVector2Array()
+	var shortest := INF
+	for goal in goals.slice(0, 6):
+		if goal.distance_to(start) >= shortest:
+			break
+		var router: Router = Router.new()
+		router.setup(_ground, _coarse, _coarse_spacing, water, used, [start, goal])
+		var link := router.link(start, goal, way)
+		var long := 0.0
+		for i in range(1, link.size()):
+			long += link[i - 1].distance_to(link[i])
+		if not link.is_empty() and long < shortest:
+			shortest = long
+			best = link
+	return best
 
 
 ## Gives a route its heights and bridges, and adds it to the roads.
@@ -591,6 +694,7 @@ func _add_road(plan: Dictionary, route: PackedVector2Array) -> void:
 	var line := _smooth_line(route)
 	for from_end in 2:
 		_join_road(line, from_end == 1)
+	var deck: PackedVector2Array = plan.get("deck", PackedVector2Array())
 	var heights := PackedFloat32Array()
 	var pinned := PackedByteArray()
 	var bridge := PackedByteArray()
@@ -612,8 +716,19 @@ func _add_road(plan: Dictionary, route: PackedVector2Array) -> void:
 			elif not paved and river["gap"] < 0.0:
 				fixed = true
 				ground = river["level"] - FORD_DEPTH
+		var on_deck := false
+		if not deck.is_empty():
+			# A drawn bridge goes straight from bank to bank, also over a canyon.
+			var near := Geometry2D.get_closest_point_to_segment(place, deck[0], deck[1])
+			var part := near.distance_to(deck[0]) / maxf(deck[0].distance_to(deck[1]), 1.0)
+			var level := lerpf(maxf(_ground_at(deck[0]), 1.2), maxf(_ground_at(deck[1]), 1.2), part)
+			on_deck = near.distance_to(place) < 12.0 and (on_bridge or level > ground + 2.0)
+			if on_deck:
+				on_bridge = true
+				fixed = true
+				ground = maxf(ground, level)
 		var shared := _road_near(place)
-		if shared.is_finite():
+		if shared.is_finite() and not on_deck:
 			# Two roads in one place need the same height.
 			ground = shared.z
 			on_bridge = shared.w > 0.5
@@ -809,8 +924,22 @@ func _trace_track(plan: Dictionary) -> void:
 	bridge.resize(line.size())
 	_tracks.append({
 		"name": plan["name"], "paved": false, "points": points, "bridge": bridge, "leans": shape["leans"],
-		"width": plan["half_width"], "side": plan["side"],
+		"width": plan["half_width"], "side": plan["side"], "start": START_LINE,
 	})
+	_level_start(line[START_LINE], deg_to_rad(plan["heading"]), points[START_LINE].y, plan["half_width"])
+
+
+## Even ground beside a start line: on the left for a scoreboard, on the right for the post
+## of a gate.
+func _level_start(start: Vector2, heading: float, height: float, half_width: float) -> void:
+	var way := Vector2(sin(heading), -cos(heading))
+	var left := Vector2(way.y, -way.x)
+	for side: Array in [[left * (half_width + 6.0), 6.0, 14.0, 7.5], [-left * (half_width + 3.0), 3.0, 3.0, 3.0]]:
+		for code: float in [0.0, 2.0]:
+			_spots.append({
+				"at": start + side[0] - way * side[1], "to": start + side[0] + way * side[2], "reach": side[3] + code * 3.0,
+				"height": height, "code": code, "paved": 0.0,
+			})
 
 
 ## Moves the end of a road onto the road it meets, and eases the last stretch over.

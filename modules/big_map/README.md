@@ -4,13 +4,13 @@ Builds the island, a map of 32 x 32 km. It has no name yet. **The game does not 
 
 | File in `build/` | What it is |
 | --- | --- |
-| `painting.json` | What the map painter saved: land and sea, biomes and rough heights, in squares of 32 m. Painted by Rodrigo, who may still change it. |
+| `painting.json` | What the map painter saved: land and sea, biomes and rough heights, in squares of 32 m, and extra bridges. Painted by Rodrigo, who may still change it. |
 | `layout.gd` | Where the players start, rivers, towns, landmarks, roads and places shaped by hand. A first suggestion, around the three cities of the painting. |
 | `tracks.gd` | The two dirt bike tracks, with every jump. |
 | `build_map.gd` | Makes the map out of those two. |
 | `painting.comp`, `terrain.comp`, `erosion.comp` | The steps that run on the graphics card. |
 | `road_router.gd` | Finds the way for each road. |
-| `build_bridges.gd` | Makes a bridge wherever a paved road crosses water. Run it after the map. |
+| `build_bridges.gd` | Makes the bridges. Run it after the map. |
 
 ## Build it
 
@@ -27,6 +27,12 @@ godot --path . --script res://modules/big_map/build/build_map.gd -- --draft --pr
 | `--only=9,5` | A quick draft, and then one square of 2048 m in full detail, which is saved. `--only=7,4,10,7` does all squares from the first to the second. |
 | `--dump=<folder>` | Heights and paths as plain files, for other tools |
 | `--painting=<file.json>` | Uses another painting |
+
+Then build the bridges, which takes about 10 seconds:
+
+```
+godot --headless --path . --script res://modules/big_map/build/build_bridges.gd
+```
 
 Without `--draft` or `--only` it builds everything into `data/`. Git leaves that folder out, because it is about 460 MB. `--only=0,0,15,15` also makes every square, without the finest erosion, and takes about 4 minutes on a PC without a graphics card.
 
@@ -53,7 +59,7 @@ godot --path . res://modules/big_map/test/ride_island.tscn -- "--ride=The Snakep
 2. `terrain.comp` gives each biome its own ground. The painted height says how high that is. Where nothing was painted, the biome decides.
 3. Rivers find their level, and cut their valleys.
 4. Erosion raises the high hills and mountains, and cuts small valleys into them.
-5. Cities, villages and dirt bike tracks get even ground, and roads find a way around steep ground. A road that meets an earlier one follows it. Paved roads cross rivers and the sea on bridges. The tracks are laid last, with their jumps and banked corners.
+5. Cities, villages and dirt bike tracks get even ground, and roads find a way around steep ground. A road that meets an earlier one follows it. Paved roads cross rivers and the sea on bridges. A bridge that was drawn in the painter goes straight from bank to bank, also over a canyon, and gets roads to the nearest ones on both sides. The tracks are laid last, with their jumps and banked corners.
 6. Textures, colours, trees and rocks. These rules are the same as in `modules/world/build/terrain.comp`.
 
 Squares with only open sea are left out: 132 of 256 have land.
@@ -61,7 +67,6 @@ Squares with only open sea are left out: 132 of 256 have land.
 ## What does not work yet
 
 - There is no grass yet.
-- `build_bridges.gd` works, but Rodrigo wants to choose more places for bridges first. Until it is run, paved roads stop at the water.
 - There are no buildings in the towns. Streets are only painted on the ground.
 - Nothing places the landmarks.
 - `data/` has to go to other PCs in some way before the game can use this map.
