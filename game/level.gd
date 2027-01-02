@@ -39,6 +39,7 @@ var _held_at := Vector3.ZERO
 @onready var _places: Node3D = $Places
 @onready var _bike: Motorcycle = $Motorcycle
 @onready var _inventories: Inventories = $Inventories
+@onready var _map: MapScreen = $MapScreen
 @onready var _players: Node3D = $Players
 @onready var _spawner: MultiplayerSpawner = $PlayerSpawner
 @onready var _spawn_points: Array[Node] = $SpawnPoints.get_children()
@@ -60,6 +61,7 @@ func _ready() -> void:
 	for ground: BareGround in get_tree().get_nodes_in_group(BareGround.GROUP):
 		floors.append({ "place": ground.global_transform, "size": ground.size })
 	_world.keep_grass_out(floors)
+	_map.marks = _map_marks
 	Motorcycle.water_height = _world.water_height
 	CapsulePlayer.water_height = _world.water_height
 	Motorcycle.ground_kind = _world.ground_kind
@@ -136,6 +138,20 @@ func _own_bike() -> Motorcycle:
 		if bike.is_ridden_by_me():
 			return bike
 	return null
+
+
+## What the map shows: this player first, and then every bike they are not riding.
+func _map_marks() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var ridden := _own_bike()
+	var me: Node3D = ridden if ridden != null else _own_player()
+	if me == null:
+		return found
+	found.append({ "name": "You", "place": me.global_position, "facing": -me.global_basis.z })
+	for bike: Motorcycle in get_tree().get_nodes_in_group(Motorcycle.GROUP):
+		if bike != ridden:
+			found.append({ "name": "Bike", "place": bike.global_position, "facing": -bike.global_basis.z })
+	return found
 
 
 func _free_slot() -> int:

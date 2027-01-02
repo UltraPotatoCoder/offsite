@@ -106,7 +106,7 @@ layout_mode = 2
 [node name="Controls" type="Label" parent="Playing"]
 layout_mode = 2
 text = "WASD move, Shift run, Space jump and climb, Ctrl crouch
-E use, C stand on bike, V view, Tab backpack, F bike bags, Esc menu"
+E use, C stand on bike, V view, Tab backpack, F bike bags, M map, Esc menu"
 
 [node name="Paused" type="CenterContainer" parent="."]
 visible = false
