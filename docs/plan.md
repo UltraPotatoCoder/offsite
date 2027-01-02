@@ -34,7 +34,7 @@ What gets built, in which order, by whom, and how each step is tested. **This is
 - **Status** goes from Not started to Building, then Cleaning up (built, and waiting for Tyrone's yes), then Done.
 - **Order:** normally one step is open at a time, and the next one waits for Done. Tyrone chose to go ahead without waiting for Steps 1 to 4. Step 6 waits until Step 5 is in `step-1-world`, because crafting needs its saving and its items. Meanwhile Flows has started on the animals of Step 10.
 - **No builder** means nobody has it yet. Ask the person you work for before starting one.
-- **Steps 1 to 4 become Done** with Tyrone's yes to each, and one full run of `tests/run_all.sh`. The briefing says [what is not proven](briefing.md#what-is-not-proven).
+- **Steps 1 to 4 become Done** with Tyrone's yes to each, and one full run of `tests/run_all.sh` with nothing failing. The briefing says [what is not proven](briefing.md#what-is-not-proven).
 
 ## When a step is Done
 
@@ -190,7 +190,7 @@ Tyrone can still change these three until their step is built: dying makes you d
 
 ### Step 10: Animals, hunting and fishing
 
-**Builder:** Flows, who has started with deer, rabbits and wolves. Hunting, traps and fishing are not part of that yet.
+**Builder:** Flows. Deer, rabbits and wolves are built on a branch of their own, and get connected to the game once Step 5 is in. Hunting, traps and fishing are not part of that yet.
 
 - [ ] Two or three animals per biome, some that flee and some that attack
 - [ ] Hunting, skinning, raw and cooked meat, hides
