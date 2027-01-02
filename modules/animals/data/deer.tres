@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AnimalData" format=3]
+
+[ext_resource type="Script" path="res://modules/animals/animal_data.gd" id="1"]
+[ext_resource type="Script" path="res://modules/animals/animal_shape.gd" id="2"]
+
+[sub_resource type="Resource" id="shape"]
+script = ExtResource("2")
+leg_length = 0.82
+leg_thickness = 0.065
+neck_length = 0.5
+neck_thickness = 0.19
+has_antlers = true
+
+[resource]
+script = ExtResource("1")
+id = &"deer"
+display_name = "Deer"
+shape = SubResource("shape")
+health = 60.0
+run_speed = 12.5
+fears = Array[StringName]([&"player", &"wolf"])
+grounds = Array[int]([0, 1])
+group_size = Vector2i(2, 5)

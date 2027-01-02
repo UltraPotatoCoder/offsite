@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://modules/animals/wildlife.gd" id="1"]
+[ext_resource type="Script" path="res://modules/animals/animal_data.gd" id="2"]
+[ext_resource type="Resource" path="res://modules/animals/data/deer.tres" id="3"]
+[ext_resource type="Resource" path="res://modules/animals/data/rabbit.tres" id="4"]
+[ext_resource type="Resource" path="res://modules/animals/data/wolf.tres" id="5"]
+[ext_resource type="Script" path="res://modules/animals/parts/area_spawner.gd" id="6"]
+
+[node name="Wildlife" type="Node3D"]
+script = ExtResource("1")
+kinds = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
+
+[node name="Animals" type="Node3D" parent="."]
+
+[node name="Areas" type="Node" parent="."]
+script = ExtResource("6")
+
+[node name="Spawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Animals")
