@@ -30,7 +30,9 @@ Say each thing in one place: rules here, the plan in `docs/plan.md`, the state o
 
 - Start each task from the newest `origin/step-1-world`, on a branch of its own: `claude/...` for Tyrone, `theirname/...` for anyone else.
 - Never commit straight to `step-1-world` or `main`. Never force-push, and never push to somebody else's branch.
-- Work goes into `step-1-world` with a pull request. The other person looks at it, and Tyrone plays it, before it is merged. In the pull request, say what changed, what you did not test, and what to try, because Tyrone tests by hand.
+- Work goes into `step-1-world` with a pull request. In it, say what changed, what you did not test, and what to try, because Tyrone tests by hand.
+- **Only documents and handoff notes** (`.md` files): such a pull request can be merged without waiting for a review.
+- **Anything else,** above all a change to the game: the other person looks at it, and Tyrone plays it, before it is merged.
 - Merge `origin/step-1-world` into your branch before opening the pull request. Keep branches to a day or two.
 - Ask the person to save and close Godot before you pull, merge or switch branches in the folder it has open.
 
