@@ -4,7 +4,7 @@ Parts for making buildings by hand, and the buildings made with them.
 
 Part of: World side.
 
-Test scene: `test/kit_test.tscn` (F6). It shows every part with its name.
+Test scenes (F6): `test/walk_test.tscn` has the five buildings beside a road, with a player and a bike. `test/kit_test.tscn` shows every part with its name.
 
 | Folder or file | What is in it |
 | --- | --- |
