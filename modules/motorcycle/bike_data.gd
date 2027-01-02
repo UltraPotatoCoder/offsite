@@ -14,6 +14,13 @@ extends Resource
 @export_range(1.0, 20.0, 0.1, "suffix:m/s²") var rear_braking: float = 7.0
 @export_range(0.5, 10.0, 0.1, "suffix:m/s") var reverse_speed: float = 2.5
 
+@export_group("Fuel")
+@export_range(1.0, 40.0, 0.5, "suffix:l") var tank_size: float = 12.0
+## On full throttle at top speed. A full tank then lasts [member tank_size] / this minutes.
+@export_range(0.05, 10.0, 0.05, "suffix:l/min") var full_fuel: float = 1.0
+## With someone on it and the throttle closed.
+@export_range(0.0, 1.0, 0.01, "suffix:l/min") var idle_fuel: float = 0.03
+
 @export_group("Handling")
 # All grip is compared with gravity.
 ## How steep it climbs. Above 1 that is more than 45°.
@@ -72,7 +79,8 @@ extends Resource
 @export var peg_position := Vector3(0.215, 0.378, 0.13)
 
 @export_group("Crashing")
-## Hitting something this hard throws the rider off.
+## Hitting something this hard throws the rider off. A lighter hit only shakes the bike, and
+## a harder one throws them further.
 @export_range(1.0, 40.0, 0.5, "suffix:m/s") var crash_speed: float = 9.0
-## Landing this hard does too.
+## Landing this hard does too. Standing on the pegs allows a harder landing.
 @export_range(1.0, 40.0, 0.5, "suffix:m/s") var landing_speed: float = 15.0

@@ -33,10 +33,12 @@ func _ready() -> void:
 	await _check_standing()
 	await _check_slip()
 	await _check_wobble()
+	await _check_grounds()
+	await _check_fuel()
 
 	_bike.place_at(Transform3D.IDENTITY)
 	await _ride(0.5, 0.0, 0.0)
-	_bike._ask_to_get_off.rpc_id(1, _bike.net_position, _bike.net_pose)
+	_bike._ask_to_get_off.rpc_id(1, _bike.net_position, _bike.net_pose, _bike.fuel)
 	await _steps(5)
 	_expect(_bike.rider_id == 0 and _player.position.y < 0.3, "the player can get off")
 	_expect(_player.position.distance_to(_bike.position) < 2.5, "the player stands next to the bike")
@@ -291,6 +293,42 @@ func _wobble_on(ground: int, speed: float, stands: bool) -> float:
 		turned = maxf(turned, absf(angle_difference(_bike.rotation.y, PI / 2.0)) + absf(_bike.lean))
 	_expect(turned < 0.02 and absf(_bike.position.z) < 0.2, "the rest of the bike stays still")
 	return rad_to_deg(most)
+
+
+## Soft ground is slower and turns wider than the road.
+func _check_grounds() -> void:
+	var speeds: Dictionary[int, float] = {}
+	var turns: Dictionary[int, float] = {}
+	for ground: int in [8, 2, 4, 6, 7]:
+		Motorcycle.ground_kind = func(_place: Vector3) -> int: return ground
+		_bike.place_at(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(20, 0, 0)))
+		await _ride(0.6, 0.0, 0.0)
+		await _ride(1.5, 1.0, 0.0)
+		speeds[ground] = _bike.get_speed()
+		_bike.velocity = Vector3(-14, 0, 0)
+		await _ride(0.4, 0.2, 1.0)
+		var yaw := _bike.rotation.y
+		await _ride(0.4, 0.2, 1.0)
+		turns[ground] = absf(angle_difference(yaw, _bike.rotation.y))
+		print("ground %d: %.1f m/s after 1.5 s, turns %.0f degrees in 0.4 s" % [
+				ground, speeds[ground], rad_to_deg(turns[ground])])
+	Motorcycle.ground_kind = Callable()
+	_expect(speeds[6] < speeds[7] and speeds[6] < speeds[4] and speeds[4] < speeds[2], "mud and sand are slower")
+	_expect(turns[7] < turns[4] and turns[4] < turns[2] and turns[2] < turns[8], "the road holds best and snow least")
+
+
+func _check_fuel() -> void:
+	var tank := _bike.data.tank_size
+	_expect(_bike.fuel < tank and _bike.fuel > tank * 0.5, "riding uses fuel")
+	_bike.add_fuel(tank)
+	_expect(is_equal_approx(_bike.fuel, tank), "the tank can be filled up")
+	_expect(is_zero_approx(_bike.add_fuel(5.0)), "a full tank takes no more")
+	_expect(is_equal_approx(_bike.add_fuel(-tank), -tank) and _bike.fuel == 0.0, "the tank can be emptied")
+	_bike.place_at(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(20, 0, 0)))
+	await _ride(0.6, 0.0, 0.0)
+	await _ride(3.0, 1.0, 0.0)
+	_expect(_bike.get_speed() > 0.5 and _bike.get_speed() < 2.0, "without fuel it only goes at walking speed")
+	_bike.add_fuel(tank)
 
 
 func _check_falls() -> void:
