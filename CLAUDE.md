@@ -4,13 +4,13 @@ OffSite is a Godot 4.8 game that two people build on their own PCs, each with Cl
 
 ## Before you start
 
-1. **Read `docs/briefing.md` and `docs/plan.md`.** The briefing says what the game is, what is built and what Tyrone decided. The plan says what is planned: every step with its tests, who builds what, the open co-op items, and the art and graphics rules. Read each again when a pull changed it. `handoff/read.sh` says when the briefing last changed.
+1. **Read `docs/briefing.md` and `docs/plan.md`.** The briefing says what the game is, what is built and what Tyrone decided. The plan says what is planned: every step with its tests, who builds what, the open co-op items, and the art and graphics rules. Read each again when a pull changed it. `handoff/read.sh` says when each last changed.
 2. Read the README of a module before you change that module.
 3. `CLAUDE.local.md` says who you work for and which modules they own. If it isn't there and you can't tell who you work for, ask, and save the answer in it. Git ignores that file.
 
 ## Handoff notes: read before you work, write with every commit
 
-1. **Before starting work, and again before every commit,** run `bash handoff/read.sh` and read what it prints. Work with those notes in mind.
+1. **Before starting work, and again before every commit,** run `bash handoff/read.sh` and read what it prints. Work with those notes in mind. If it warns that it could not get the newest notes, stop and say so.
 2. **If a note from somebody else claims a file you need, stop and ask the person you work for.** Do not change that file until they answer.
 3. **When you start a task,** first commit and push a note that says which files you are going to change.
 4. **Every commit includes one new note** in `handoff/`, and is pushed straight away. Only commits that just merge need none.
@@ -30,7 +30,9 @@ Say each thing in one place: rules here, the plan in `docs/plan.md`, the state o
 
 - Start each task from the newest `origin/step-1-world`, on a branch of its own: `claude/...` for Tyrone, `theirname/...` for anyone else.
 - Never commit straight to `step-1-world` or `main`. Never force-push, and never push to somebody else's branch.
-- Work goes into `step-1-world` with a pull request. The other person looks at it, and Tyrone plays it, before it is merged. In the pull request, say what changed, what you did not test, and what to try, because Tyrone tests by hand.
+- Work goes into `step-1-world` with a pull request. In it, say what changed, what you did not test, and what to try, because Tyrone tests by hand.
+- **Only documents and handoff notes** (`.md` files): such a pull request can be merged without waiting for a review.
+- **Anything else,** above all a change to the game: the other person looks at it, and Tyrone plays it, before it is merged.
 - Merge `origin/step-1-world` into your branch before opening the pull request. Keep branches to a day or two.
 - Ask the person to save and close Godot before you pull, merge or switch branches in the folder it has open.
 

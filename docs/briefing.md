@@ -127,7 +127,7 @@ Do not undo these without asking Tyrone.
 
 ### What is not proven
 - Tyrone has played the version with Steps 1 to 4 and had no complaints so far, but has not approved them as Done.
-- `tests/run_all.sh` has not been run since commit `b63107d` (31 December). Steps 2 to 4 and part of Step 1 came after it. Two test files were changed without being run. Expect that the first run may need fixes, and run it before your first change so you know which failures are old. On Windows, use Git Bash with `GODOT` set to the Godot program.
+- `tests/run_all.sh` has one old failure: "nobody falls off on the hills" in the bike check. Everything else passed, says Flows's note of 2 January, which ran it on Steps 0 to 4 plus the animals. On Windows, use Git Bash with `GODOT` set to the Godot program.
 - `tests/map_check.tscn` needs a graphics card and a window. Run it after map changes.
 - Playing from two different PCs has never been tested.
 - The frame rate has not been measured since Steps 3 and 4. Watch the city, and look for grass coming through floors.

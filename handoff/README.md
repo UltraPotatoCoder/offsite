@@ -10,7 +10,7 @@ Before starting work, and again before every commit:
 bash handoff/read.sh
 ```
 
-It gets the newest version of every branch from GitHub and prints the notes. On Windows, run it in Git Bash. It changes none of your files.
+It gets the newest version of every branch from GitHub, also in a copy that tracks only one, and prints the notes. If it can't, it shows a warning and no notes. On Windows, run it in Git Bash. It changes none of your files.
 
 - **In progress** notes are on branches that are not in `step-1-world` yet. The newest note of each branch says which files that branch is going to change. Leave those files alone.
 - **Finished** notes are in `step-1-world`. Follow what they ask of you.
