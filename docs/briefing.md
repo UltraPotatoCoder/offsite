@@ -1,35 +1,21 @@
 # OffSite: briefing
 
-What the game is, what is built, what Tyrone decided, what is unproven, and what comes next. It is for both developers and their Claudes.
+What the game is, how it is built, what is in it now, what Tyrone decided, and what is unproven. It is for both developers and their Claudes.
 
-- The rules for working together are in [CLAUDE.md](../CLAUDE.md), and the details of each module in its own README. They are not repeated here.
+- What is planned is in the [plan](plan.md): every step with its tests, [who builds what and how far it is](plan.md#progress), the [open co-op items](plan.md#open-co-op-items), and the [art](plan.md#art-style) and [graphics](plan.md#graphics) rules.
+- The rules for working together are in [CLAUDE.md](../CLAUDE.md), and the details of each module in its own README.
+- None of that is repeated here.
 - Where this file and the code disagree, the code is right, and this file needs correcting.
-
-## Progress
-
-| Step | Status | Who |
-| --- | --- | --- |
-| 0. Project setup | Done | Tyrone |
-| 1. World base | Built, waiting for Tyrone's yes | Tyrone |
-| 2. Player | Built, waiting for Tyrone's yes | Tyrone |
-| 2b. Backpack and bike bags | Built, waiting for Tyrone's yes | Tyrone |
-| 3. Motorcycle and dash | Built, waiting for Tyrone's yes | Tyrone |
-| 4. Loot and first places | Built, waiting for Tyrone's yes | Tyrone |
-| 5. Survival, tent and saving | Being built | Tyrone |
-| 6. Simple crafting | Next, once Step 5 is in `step-1-world` | Flows |
-| 7 to 16 | Not started | Nobody yet. Ask before starting one |
-
-Step 6 waits because crafting needs the saving and the items of Step 5. The handoff notes of Step 5 say which files it uses, and where crafting connects to it.
 
 ## What the game is
 
-A motorcycle survival game with no ending, for Windows. You are a nomad crossing a huge map, five years after most people died, while nature takes the world back. You ride, search places, survive, craft, upgrade the bike, build bases, and meet traders and gangs. It is planned for 1 to 4 players in co-op, with one player hosting.
+A motorcycle survival game with no ending, for Windows. You are a nomad crossing a huge map, five years after most people died, while nature takes the world back. You ride, search places, survive, craft, upgrade the bike, build bases, and meet traders and gangs. It is planned for 1 to 4 players in co-op, with one player hosting, and later for servers with about 30 players.
 
-**Look:** painted and chunky, not realistic. Solid, slightly oversized shapes, flat-faced rocks, big simple leaves. Fresh greens and grey concrete, with rust red kept for things that matter. Clear blue days, orange sunsets, and haze that fades distant hills in layers. Ivy on concrete, grass through the road, and always a landmark on the horizon.
+**Look:** painted and chunky, not realistic. Read [Art style](plan.md#art-style) and [Graphics](plan.md#graphics) before you make models, materials or effects.
 
 **Target:** 60 frames per second at 1080p on an NVIDIA RTX 3060 Laptop with 6 GB of graphics memory.
 
-**Who owns what:** each person takes a side and owns its modules. Who takes which is not decided yet. Until it is, the progress table and the handoff notes say who works where.
+**Who owns what:** each person takes a side and owns its modules. Who takes which is not decided yet. Until it is, the [progress table](plan.md#progress) and the handoff notes say who works where.
 
 | Side | Modules | Owner |
 | --- | --- | --- |
@@ -48,7 +34,7 @@ Godot 4.8, standard version (not .NET), GDScript, Forward+ renderer, Jolt physic
 | `modules/<name>/` | One folder per part of the game, with a README, and usually a `test/` scene to run with F6 |
 | `tests/` | Automatic checks |
 | `handoff/` | A note for every commit, and `read.sh` to print them |
-| `docs/` | This briefing, and the guide for [joining](joining.md) |
+| `docs/` | This briefing, the [plan](plan.md), and the guide for [joining](joining.md) |
 | `addons/` | Terrain3D 1.1.0, Godot Motion Blur, Easy Compositor |
 
 `animals`, `building`, `crafting`, `npcs`, `outposts` and `weapons` hold only a README so far.
@@ -83,25 +69,6 @@ Godot 4.8, standard version (not .NET), GDScript, Forward+ renderer, Jolt physic
 | Dust, tracks, leaves, ragdoll limbs, camera | Each PC for itself |
 
 **Code style:** match the existing files. Typed GDScript, tabs, LF line endings, `##` comments that explain in plain words, and settings as constants or exported values with a comment.
-
-## Graphics
-
-Tyrone asked for all of these. Keep to where each one is used, because the look is painted and graphics memory is limited.
-
-| Feature | Where it is used | Where it is not | In the game now |
-| --- | --- | --- | --- |
-| Ambient occlusion | Soft darkening under bikes, ivy, rocks and roofs | Never strong, so the painted look stays clean | Yes |
-| Shadows | Sharp sun shadows near the player, and contact shadows for grass and stones | They fade out before the haze begins | Yes |
-| Post-processing | Tone, glow and colour. Later, colours shift by biome and season | Nowhere left out | Yes, without the shifts |
-| PBR materials | Everywhere, with painted textures | Nowhere left out, but never with realistic textures | Yes |
-| Displacement | Ground textures near the camera, through Terrain3D | Not on other objects, where it is only a depth illusion. Wheels and feet don't feel it | Yes |
-| Fog | Volumetric fog for light shafts and dust storms nearby, normal fog for far haze. Wheel dust has its own shader | No volumetric fog in the distance | Yes, except dust storms |
-| Cloth simulation | A few close items: banners, tent flaps, a tarp | Everything else sways with a cheap wind shader, because real cloth is costly | No. Plants use the wind shader |
-| Subdivision surface | In Blender, before export, for smooth parts such as the tank, tyres and bags | Not live in the game. Rocks and buildings stay flat-faced | No |
-| HDRI lighting | The garage, menus and testing materials | Not the open world: one image is one fixed time of day, so the world has a painted sky that changes | No |
-| Depth of field | Aiming, the garage and photo moments | Very light while riding, so you can see the road | No |
-| Motion blur | Grows with the speed of the bike, through an add-on | Can be turned off | No, only in its test scene |
-| Upscaling | FSR 2.2 on any card, and DLSS as an extra on NVIDIA RTX cards | The game never depends on DLSS | FSR 2.2, in the F1 menu |
 
 ## Generated files
 
@@ -145,7 +112,7 @@ The keys are in the [README](../README.md#play-it).
 ### What Tyrone decided
 Do not undo these without asking Tyrone.
 
-- **Two-player features wait until Step 16**, but everything is built with a second player in mind. Use the table under [How it is built](#how-it-is-built), so co-op can be added without a rebuild.
+- **Two-player features wait until Step 16**, in the list of [open co-op items](plan.md#open-co-op-items), but everything is built with a second player in mind. Use the table under [How it is built](#how-it-is-built), so co-op can be added without a rebuild.
 - **Bike feel:** turn tightly but lean little. The bike leans, and the rider stays more upright: at most 5 degrees when slow and 10 when fast.
 - **Slip:** the back wheel slides gradually, never on or off. Standing up gives more grip and stability.
 - **Wobble:** very small, only the back wheel and tail, only on sand and snow, only while sitting, at high speed.
@@ -172,127 +139,3 @@ Do not undo these without asking Tyrone.
 - Items have no pictures, and there is no sound.
 - You cannot die.
 - Motion blur works in its test scene, but is not in the game.
-
-### Open co-op items, for Step 16
-- Smooth movement of other players over a slow connection.
-- Errors when three players join over a slow connection. One run logged "Node not found" about a `MultiplayerSynchronizer`. Likely the order in which players are set up, not confirmed.
-- Two windows started at the same moment sometimes both try to host. Likely the port check in `Net.quick_play()`, not confirmed.
-- Two players riding side by side, sharing bike bags without losing or doubling items (built, not played), and raiding together.
-- Friendly fire off by default, with a host setting.
-- Every finished step played with two connected players.
-
-## The plan
-
-Steps are built in this order, and normally one at a time. Numbers are starting values to tune while playing. Tyrone also keeps this plan as a [page with tick boxes](https://claude.ai/artifact/RbYot5T3HGR5FqYmkvhF81), which not everyone can open. This file is the one to follow.
-
-A step is **Done** when all of these are true:
-- It plays with F5 in the full game, and with F6 in its own test scene.
-- It is built with a second player in mind, and any co-op work left out is listed.
-- It saves and loads (from Step 5 on, with earlier steps added then).
-- There are no errors, warnings, leftover test code or unused files.
-- It holds the target frame rate in the heaviest spot.
-- Tyrone has played it and said yes. The version is then tagged.
-
-### Step 5: Survival, tent and saving
-- Food and water meters, with slow damage when empty
-- Starting kit: small tent, 3 cans of food, a water bottle, half a tank of fuel
-- A tent you pitch, sleep in and pack onto the bike
-- Drinking from rivers, with boiling to make it safe
-- Dying: you drop your backpack and wake at your last tent or bed
-- Saving and loading the world, the bike and each player. The host owns the save, including friends' characters
-- **Test:** let the meters run down, eat, sleep, save, close, load. Then die once and find your backpack
-
-### Step 6: Simple crafting
-- Resources to gather: wood, stone, scrap metal, cloth, herbs, rubber
-- A plain recipe list: pick an item, see what it needs, press craft
-- Campfire for cooking, workbench for tools and parts
-- First 15 recipes across food, heals, tools and shelter pieces
-- **Test:** start with nothing, light a campfire, cook a meal, craft a bandage and a tool
-
-### Step 7: Bike upgrades, more bikes and rider gear
-- Parts that swap: engine, tyres, suspension, tank, lights
-- Bigger backpacks and cargo bags, found or crafted
-- Wear and repair
-- Paint colours, stickers and handlebar choices
-- Two more bikes: a light, quick dirt bike, and a heavy, slow tourer that carries the most
-- Helmet, jacket, gloves, trousers and boots, visible on the rider, each reducing fall damage
-- **Test:** ride the same hill before and after an engine upgrade, repaint, try all three bikes, and compare a crash with and without gear
-
-### Step 8: Base building
-- Snap-together floors, walls, doors and roofs
-- Three sizes: lean-to, wooden shed, wooden house
-- Storage boxes, bed, workbench and a bike garage
-- Bases that stay in the world and can be damaged
-- **Test:** build a shed, store items and the bike, save, load, and check it is all there
-
-### Step 9: Guns
-- Handgun, added to the starting kit with 6 bullets
-- Double-barrel shotgun, hunting rifle and AR to find
-- Aiming, recoil, reloading, and hits decided by the host
-- Bullets as loot first, then as a workbench recipe
-- Recipes to build guns from parts and repair them
-- First-person aiming checked at the map's far corners, where shaking is easiest to see
-- **Test:** shoot targets at three distances with all four guns, run out, craft more
-
-### Step 10: Animals, hunting and fishing
-- Two or three animals per biome, some that flee and some that attack
-- Hunting, skinning, raw and cooked meat, hides
-- A snare for small animals and a large trap, checked later
-- Fishing rod, bait, and different fish for rivers, lakes and coast
-- **Test:** hunt a deer, catch something in a snare, land a fish, cook all three
-
-### Step 11: Seasons and weather
-- Leaves, grass and snow that change with the season. A season lasts 7 game days
-- Rain, fog, dust storms and snow
-- Cold and heat that affect food, water and health
-- Rivers that rise in spring, and freeze in the mountains in winter
-- Riding, animals and forage that change with the season
-- **Test:** see all four seasons in one spot, then ride through snow and a dust storm
-
-### Step 12: Farming
-- Garden plots that need a shed or house
-- Potatoes, corn, beans and tomatoes, each with its own season
-- Watering, growing and harvesting, also while you are away
-- **Test:** plant potatoes, skip some days, harvest and eat them
-
-### Step 13: Traders and gangs
-- Survivors who walk, take cover, shoot and run away
-- Traders who swap goods, without money at first
-- Gangs that block roads, demand your things or attack
-- A simple memory of how each group feels about you
-- **Test:** trade, then meet a roadblock and try both paying and fighting
-
-### Step 14: Outposts, towns and raids
-- Small gang camps, bigger outposts, and two or three friendly towns
-- Guards, alarms and locked loot worth the risk
-- Places that refill with people and loot
-- Gangs that can raid your base, with a setting to turn it off
-- **Test:** raid an outpost, set off the alarm, and carry the loot home
-
-### Step 15: World fill and art pass
-- Landmarks seen from far away: Ferris wheel, broken highway, tower, dam
-- Places spread so that a ride never feels empty
-- Final models, painted textures, ivy, banners and sound
-- Final light, shadows, ambient occlusion, colour, haze, depth of field and motion blur
-- Low, medium and high settings, with upscaling off, FSR, or DLSS on NVIDIA RTX cards. DLSS needs an add-on, and the game must never depend on it
-- **Test:** ride coast to mountains without the test menu. There is always something worth riding to
-
-### Step 16: Co-op release and polish
-- Every open co-op item closed (see [the list](#open-co-op-items-for-step-16))
-- Invite and join through Steam, most likely with GodotSteam, without router setup
-- Joining a game in progress, reconnecting, and the host leaving
-- Long sessions with four players spread across the map
-- Balance, menus, controller support, a short tutorial, and the Windows release build
-- **Test:** install on two PCs, invite through Steam, play an hour, disconnect and rejoin
-
-### Animals and places planned per biome
-
-| Biome | Animals | Typical places |
-| --- | --- | --- |
-| Green valley | Deer, rabbits, trout | Fuel stations, farms, broken highway |
-| Pine mountains | Wolves, goats, bears | Cabins, radio mast, dam |
-| Desert | Coyotes, snakes, hares | Motels, airfield, stranded trucks |
-| Canyons | Goats, vultures | Mines, bridges, gang camps |
-| Wetland | Boar, ducks, catfish | Fishing huts, sunken village |
-| Snow mountains | Elk, wolves | Ski resort, weather station |
-| City | Stray dogs, pigeons, deer | Towers, Ferris wheel, best loot |
