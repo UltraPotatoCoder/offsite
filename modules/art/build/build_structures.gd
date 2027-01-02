@@ -23,6 +23,7 @@ const TYRE := Color("2a2a29")
 const GLASS := Color("2f3a3e")
 const WOOD := Color("86694a")
 const STRAW := Color("b99a52")
+const CANVAS := Color("b06a38")
 
 ## "near" is where the detailed model takes over, "far" is where even the simple one goes.
 const LIST: Array[Dictionary] = [
@@ -63,6 +64,8 @@ const LIST: Array[Dictionary] = [
 	{ "name": "workbench", "near": 30.0, "far": 80.0 },
 	{ "name": "table", "near": 30.0, "far": 80.0 },
 	{ "name": "bed", "near": 30.0, "far": 80.0 },
+	{ "name": "small_tent", "near": 60.0, "far": 700.0 },
+	{ "name": "backpack", "near": 30.0, "far": 250.0 },
 ]
 
 var _materials: Dictionary[String, Material] = {}
@@ -132,6 +135,10 @@ func _make_materials() -> void:
 		"wood": {
 			"brush_size": 3.0, "tone_strength": 0.5, "drip_strength": 0.45, "crack_strength": 0.5, "moss": 0.22,
 			"drip_colour": Color("4a3a2b"),
+		},
+		"cloth": {
+			"brush_size": 2.5, "tone_strength": 0.4, "drip_strength": 0.18, "crack_strength": 0.0, "moss": 0.0,
+			"drip_colour": Color("5a4a38"),
 		},
 		"stone": {
 			"brush_size": 8.0, "tone_strength": 0.5, "drip_strength": 0.12, "crack_strength": 0.3, "moss": 0.55,
@@ -577,6 +584,82 @@ func _bed(kit: Kit) -> void:
 	kit.box("concrete", _at(Vector3(0.03, 0.58, -0.75), Vector3(0, 0.1, 0)), Vector3(0.6, 0.12, 0.36), CREAM, 0.05)
 	kit.box("wood", _at(Vector3(0, 0.5, -1.06)), Vector3(1.14, 1.0, 0.07), WOOD, 0.02)
 	_solid(_at(Vector3(0, 0.45, 0)), Vector3(1.1, 0.24, 2.1))
+
+
+# ---------------------------------------------------------------- what players carry
+
+## A ridge tent for one. You crawl in at +z.
+func _small_tent(kit: Kit) -> void:
+	const HALF := 0.95
+	const LONG := 1.2
+	const TALL := 1.3
+	var along := 1 if kit.simple else 6
+	var up := 1 if kit.simple else 4
+	# The cloth hangs a little between the ridge and the ground.
+	var cloth := func(side: float, u: float, v: float) -> Vector3:
+		var sag := 0.0 if kit.simple else sin(v * PI) * (0.05 + 0.03 * sin(u * PI))
+		return Vector3(side * (lerpf(HALF, 0.0, v) - sag * 0.8), lerpf(0.02, TALL, v) - sag * 0.6, lerpf(LONG, -LONG, u))
+	for side: float in [-1.0, 1.0]:
+		for i in along:
+			for k in up:
+				var a: Vector3 = cloth.call(side, float(i) / along, float(k) / up)
+				var b: Vector3 = cloth.call(side, float(i) / along, float(k + 1) / up)
+				var c: Vector3 = cloth.call(side, float(i + 1) / along, float(k + 1) / up)
+				var d: Vector3 = cloth.call(side, float(i + 1) / along, float(k) / up)
+				var colour := CREAM.darkened(0.2) if k == 0 and not kit.simple else CANVAS
+				_sheet(kit, [a, b, c, d] if side > 0.0 else [d, c, b, a], colour)
+	# The back is closed. At the front one flap hangs down and the other is tied back.
+	var top_back := Vector3(0, TALL, -LONG)
+	var top_front := Vector3(0, TALL, LONG)
+	_sheet(kit, [Vector3(HALF, 0.02, -LONG), top_back, Vector3(-HALF, 0.02, -LONG)], CANVAS.darkened(0.12))
+	_sheet(kit, [Vector3(0.28, 0.03, LONG + 0.1), top_front, Vector3(HALF, 0.02, LONG)], CANVAS.darkened(0.06))
+	_sheet(kit, [Vector3(-HALF, 0.02, LONG), top_front, Vector3(-0.72, 0.05, LONG + 0.16)], CANVAS.darkened(0.06))
+	# Floor and sleeping bag.
+	kit.box("cloth", _at(Vector3(0, 0.02, 0)), Vector3(HALF * 2.0, 0.04, LONG * 2.0), Color("4d5346"), 0.0)
+	kit.box("cloth", _at(Vector3(0.05, 0.1, -0.05), Vector3(0, 0.03, 0)), Vector3(0.66, 0.14, 1.9), Color("3f6b78"), 0.05)
+	kit.box("cloth", _at(Vector3(0.04, 0.19, -0.78), Vector3(0, 0.1, 0)), Vector3(0.5, 0.12, 0.3), CREAM, 0.04)
+	for z: float in [-LONG, LONG]:
+		kit.cylinder("wood", Vector3(0, 0, z), Vector3(0, TALL + 0.1, z), 0.022, WOOD, 6)
+		# A rope from the top of each pole to a peg in the ground.
+		var peg := Vector3(0, -0.02, z * 1.85)
+		kit.cylinder("cloth", Vector3(0, TALL + 0.03, z), peg + Vector3.UP * 0.08, 0.008, CREAM, 4)
+		kit.cylinder("wood", peg + Vector3.DOWN * 0.15, peg + Vector3(0, 0.14, signf(z) * 0.05), 0.018, WOOD.darkened(0.2), 5)
+	kit.cylinder("wood", Vector3(0, TALL, -LONG), Vector3(0, TALL, LONG), 0.018, WOOD, 6)
+	for x: float in [-HALF, HALF]:
+		for z: float in [-LONG, 0.0, LONG]:
+			kit.cylinder("wood", Vector3(x * 1.02, -0.12, z), Vector3(x * 1.06, 0.1, z), 0.016, WOOD.darkened(0.2), 5)
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = PackedVector3Array([
+		Vector3(-HALF, 0, LONG), Vector3(HALF, 0, LONG), Vector3(0, TALL, LONG),
+		Vector3(-HALF, 0, -LONG), Vector3(HALF, 0, -LONG), Vector3(0, TALL, -LONG),
+	])
+	_solids.append({ "shape": shape, "place": Transform3D.IDENTITY })
+
+
+## Cloth you can see from both sides: three or four corners, clockwise from outside.
+func _sheet(kit: Kit, corners: Array, colour: Color) -> void:
+	var back := corners.duplicate()
+	back.reverse()
+	for face: Array in [corners, back]:
+		var paint := colour if face == corners else colour.darkened(0.35)
+		kit.triangle("cloth", face[0], face[1], face[2], paint)
+		if face.size() == 4:
+			kit.triangle("cloth", face[0], face[2], face[3], paint)
+
+
+## Somebody's backpack, left lying on the ground.
+func _backpack(kit: Kit) -> void:
+	var green := Color("5d6640")
+	var strap := Color("4a3626")
+	var lean := Transform3D(Basis.from_euler(Vector3(-0.32, 0.25, 0.06)), Vector3(0, 0.02, 0))
+	kit.box("cloth", lean * _at(Vector3(0, 0.26, 0)), Vector3(0.38, 0.5, 0.2), green, 0.06)
+	kit.box("cloth", lean * _at(Vector3(0, 0.5, 0.02), Vector3(0.12, 0, 0)), Vector3(0.4, 0.1, 0.26), green.darkened(0.2), 0.04)
+	kit.box("cloth", lean * _at(Vector3(0, 0.18, 0.13)), Vector3(0.26, 0.24, 0.1), green.darkened(0.1), 0.04)
+	kit.cylinder("cloth", lean * Vector3(-0.26, 0.61, 0.0), lean * Vector3(0.26, 0.61, 0.0), 0.075, Color("3f6b78"), 9)
+	for x: float in [-0.1, 0.1]:
+		kit.box("cloth", lean * _at(Vector3(x, 0.38, 0.135)), Vector3(0.035, 0.3, 0.03), strap, 0.0)
+		kit.box("cloth", lean * _at(Vector3(x * 1.2, 0.28, -0.13), Vector3(0.1, 0, 0)), Vector3(0.06, 0.44, 0.03), strap, 0.0)
+		kit.cylinder("cloth", lean * Vector3(x * 1.7, 0.61, 0.0), lean * Vector3(x * 1.9, 0.61, 0.0), 0.08, strap, 9)
 
 
 # ---------------------------------------------------------------- landmarks

@@ -179,10 +179,10 @@ func tube(part: String, points: PackedVector3Array, radii: PackedFloat32Array, s
 		for k in sides:
 			var n := (k + 1) % sides
 			var no_uv := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
-			triangle(part, rings[i][k], rings[i + 1][n], rings[i + 1][k], low, no_uv,
-					PackedVector3Array([outward[i][k], outward[i + 1][n], outward[i + 1][k]]))
-			triangle(part, rings[i][k], rings[i][n], rings[i + 1][n], low, no_uv,
-					PackedVector3Array([outward[i][k], outward[i][n], outward[i + 1][n]]))
+			triangle(part, rings[i][k], rings[i + 1][k], rings[i + 1][n], low, no_uv,
+					PackedVector3Array([outward[i][k], outward[i + 1][k], outward[i + 1][n]]))
+			triangle(part, rings[i][k], rings[i + 1][n], rings[i][n], low, no_uv,
+					PackedVector3Array([outward[i][k], outward[i + 1][n], outward[i][n]]))
 	if capped:
 		for k in sides:
 			var n := (k + 1) % sides

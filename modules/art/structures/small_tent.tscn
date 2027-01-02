@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/small_tent_0.res" id="1_hjuun"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/small_tent_1.res" id="2_10ytu"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_377f8"]
+points = PackedVector3Array(-0.95, 0, 1.2, 0.95, 0, 1.2, 0, 1.3, 1.2, -0.95, 0, -1.2, 0.95, 0, -1.2, 0, 1.3, -1.2)
+
+[node name="SmallTent" type="StaticBody3D" unique_id=2007843137]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1259841337]
+visibility_range_end = 60.0
+mesh = ExtResource("1_hjuun")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1375382265]
+visibility_range_begin = 60.0
+visibility_range_end = 700.0
+mesh = ExtResource("2_10ytu")
+
+[node name="Solid1" type="CollisionShape3D" parent="." unique_id=185739569]
+shape = SubResource("ConvexPolygonShape3D_377f8")

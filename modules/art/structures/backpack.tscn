@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/backpack_0.res" id="1_esx7s"]
+[ext_resource type="ArrayMesh" path="res://modules/art/structures/backpack_1.res" id="2_7tlgc"]
+
+[node name="Backpack" type="StaticBody3D" unique_id=408756968]
+
+[node name="Near" type="MeshInstance3D" parent="." unique_id=1909589527]
+visibility_range_end = 30.0
+mesh = ExtResource("1_esx7s")
+
+[node name="Far" type="MeshInstance3D" parent="." unique_id=1594455092]
+visibility_range_begin = 30.0
+visibility_range_end = 250.0
+mesh = ExtResource("2_7tlgc")
