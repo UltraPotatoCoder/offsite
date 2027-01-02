@@ -187,6 +187,9 @@ func _on_ride_started(rider_id: int, seat: Node3D, holds: Array[Node3D]) -> void
 	_survivor.wear_helmet(true)
 	_set_on_foot(false)
 	_pivot.ride(seat)
+	# For somebody who joined late, when this player was already standing.
+	if is_standing:
+		Events.rider_stood.emit(peer_id, true)
 
 
 func _on_ride_ended(rider_id: int, exit: Transform3D) -> void:

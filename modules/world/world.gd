@@ -37,6 +37,16 @@ func water_height(place: Vector3) -> float:
 	return $Water.height_at(place)
 
 
+## The kind of ground at a position: the number of the terrain texture with the most of it
+## there, in the order of GROUNDS in trails.gd. 4 is sand and 7 is snow. It is -1 on a
+## bridge, in the air and off the map.
+func ground_kind(place: Vector3) -> int:
+	var found := terrain.data.get_texture_id(place)
+	if is_nan(found.x) or place.y > ground_height(place) + 0.3:
+		return -1
+	return int(found.y if found.z > 0.5 else found.x)
+
+
 ## The body whose surroundings get solid ground. Normally this PC's own player. Until
 ## this is called it is the camera.
 func set_solid_around(body: Node3D) -> void:

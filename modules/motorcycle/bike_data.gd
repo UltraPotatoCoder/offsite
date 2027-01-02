@@ -37,14 +37,15 @@ extends Resource
 ## The most the back slides out in a hard corner on full throttle. Less throttle, less slip.
 ## Space slides it out much further.
 @export_range(0.0, 30.0, 0.5, "suffix:°") var rear_slip: float = 11.0
-## Above this speed the tail starts to wobble.
+## Above this speed the back wheel and the tail start to wobble, on sand and snow with the
+## rider sitting. The rest of the bike stays still.
 @export_range(5.0, 80.0, 0.5, "suffix:m/s") var wobble_from: float = 19.5
-## How far the tail wobbles to each side at top speed.
-@export_range(0.0, 10.0, 0.1, "suffix:°") var wobble: float = 3.5
+## How far they turn to each side at top speed. 1° moves the wheel about a centimetre.
+@export_range(0.0, 10.0, 0.05, "suffix:°") var wobble: float = 0.75
 @export_range(0.5, 6.0, 0.1, "suffix:Hz") var wobble_rate: float = 2.2
 ## Grip when standing on the pegs, compared with sitting.
 @export_range(1.0, 2.0, 0.05) var standing_grip: float = 1.2
-## How much of the slip and wobble is left when standing.
+## How much of the slip is left when standing.
 @export_range(0.0, 1.0, 0.05) var standing_slip: float = 0.3
 
 @export_group("Suspension")

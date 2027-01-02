@@ -30,6 +30,9 @@ const REVERSE_AFTER_SECONDS := 0.35
 ## In water too deep to ride, the bike goes back to the bank after this long.
 const SINK_SECONDS := 1.0
 const LYING_LEAN := 1.2
+## The kinds of ground where the tail wobbles, as [member ground_kind] numbers them.
+const SAND := 4
+const SNOW := 7
 ## Seconds for the rider to go from sitting to standing.
 const STAND_UP_SECONDS := 0.35
 const MAX_BAR_ANGLE := 0.5
@@ -42,6 +45,8 @@ const PITCH_INERTIA := 0.36
 ## Tells how high the water surface is at a position. The level sets it, and without it
 ## there is no water.
 static var water_height := Callable()
+## Tells which kind of ground is at a position, as a number. The level sets this one too.
+static var ground_kind := Callable()
 
 @export var data: BikeData
 
@@ -89,11 +94,14 @@ var _standing := 0.0
 ## brake has thrown the back out, from 0 to 1. Both build up and fade over time.
 var _load := 0.0
 var _skid := 0.0
-## How far the back is out, in radians: from slipping in a corner, from the rear brake, and
-## from the wobble. Positive points the nose to the right.
+## How far the back is out, in radians: from slipping in a corner, and from the rear brake.
+## Positive points the nose to the right.
 var _slip := 0.0
 var _slide := 0.0
+## How far the back wheel and the tail are turned by the wobble, in radians, and how strong
+## it is, from 0 to 1. Only the model moves, and every PC works it out for itself.
 var _wobble := 0.0
+var _wobble_size := 0.0
 var _wobble_time := 0.0
 ## The speed that belongs to where the bike is drawn, which follows a little late on other PCs.
 var _seen_velocity := Vector3.ZERO
@@ -113,6 +121,8 @@ var _holds: Array[Node3D] = []
 @onready var _model: Node3D = $Visual/Model
 @onready var _bars: Node3D = _part("Steering")
 @onready var _bars_rest := _bars.basis
+@onready var _tail: Node3D = _part("Tail")
+@onready var _tail_rest := _tail.transform
 @onready var _seat: Node3D = $Visual/Seat
 @onready var _reach: Area3D = $Reach
 @onready var _prompt: Label3D = $Prompt
@@ -267,6 +277,7 @@ func _process(delta: float) -> void:
 		_apply_rotation()
 		_visual.global_transform = global_transform
 	_report_wheels(delta)
+	_wobble_tail(delta)
 	_visual.rotate_object_local(Vector3.BACK, -lean)
 	_move_parts(delta)
 	var too_deep := is_ridden_by_me() and _front_depth > data.wading_depth
@@ -491,7 +502,7 @@ func _turn(throttle: float, gravity: float, weight: float, delta: float) -> void
 	var side_grip := data.cornering_grip * hold * (1.0 - 0.2 * _brake) * lerpf(1.0, SLIDE_GRIP, _skid)
 	var tightest := minf(fast * fast / data.turning_radius, side_grip)
 	_corner_towards(steering * tightest / gravity * signf(speed), delta)
-	_lean_towards(clampf(atan(_corner) * data.lean_amount + _wobble, -MAX_LEAN, MAX_LEAN), delta)
+	_lean_towards(clampf(atan(_corner) * data.lean_amount, -MAX_LEAN, MAX_LEAN), delta)
 
 	var most := fast / data.turning_radius
 	var turn_speed := clampf(gravity * _corner / maxf(fast, 0.5), -most, most)
@@ -508,11 +519,11 @@ func _turn(throttle: float, gravity: float, weight: float, delta: float) -> void
 	velocity -= side * clampf(sideways, -stop, stop)
 
 
-## Slips the back out in a corner and wobbles it at high speed. The bike swings around its
-## front wheel, and the path stays where the rider steers. [param slip] is how hard the rear
-## tyre is pushed now, from -1 to 1. The longer that lasts, the further the back goes out.
+## Slips the back out in a corner. The bike swings around its front wheel, and the path
+## stays where the rider steers. [param slip] is how hard the rear tyre is pushed now, from
+## -1 to 1. The longer that lasts, the further the back goes out.
 func _swing_tail(slip: float, delta: float) -> void:
-	var before := _slip + _wobble
+	var before := _slip
 	var speed := velocity.dot(-global_basis.z)
 	var calm := lerpf(1.0, data.standing_slip, _standing)
 	var smooth := 1.0 - exp(-6.0 * delta)
@@ -520,16 +531,7 @@ func _swing_tail(slip: float, delta: float) -> void:
 	_load = move_toward(_load, slip, delta / (data.slip_build if growing else data.slip_fade))
 	_slip = lerpf(_slip, _load * deg_to_rad(data.rear_slip) * calm, smooth)
 
-	var full := maxf(data.top_speed, data.wobble_from + 1.0)
-	var fast := clampf(inverse_lerp(data.wobble_from, full, speed), 0.0, 1.2)
-	if not is_on_ground():
-		fast = 0.0
-	_wobble_time += delta
-	# Two waves together, so it is not too regular.
-	var wave := sin(_wobble_time * TAU * data.wobble_rate) * (0.8 + 0.2 * sin(_wobble_time * 2.7))
-	_wobble = lerpf(_wobble, wave * fast * deg_to_rad(data.wobble) * calm, 1.0 - exp(-20.0 * delta))
-
-	var swing := _slip + _wobble - before
+	var swing := _slip - before
 	# With Space the back follows the bars, and goes out as far as the slide has built up.
 	var target := 0.0
 	if is_on_ground():
@@ -640,7 +642,6 @@ func _settle() -> void:
 	_skid = 0.0
 	_slip = 0.0
 	_slide = 0.0
-	_wobble = 0.0
 
 
 func _go_to_sent_place() -> void:
@@ -740,6 +741,28 @@ func _send() -> void:
 	net_wheels = Vector2(_front.push, _rear.push)
 
 
+## Wobbles the back wheel and the tail on sand and snow, more the faster it goes, unless the
+## rider stands.
+func _wobble_tail(delta: float) -> void:
+	var full := maxf(data.top_speed, data.wobble_from + 1.0)
+	var size := clampf(inverse_lerp(data.wobble_from, full, get_speed()), 0.0, 1.0)
+	if _rider_stands or not _is_on_sand_or_snow():
+		size = 0.0
+	# Half a second to fade in or out, because the ground can change within a metre.
+	_wobble_size = move_toward(_wobble_size, size, 2.0 * delta)
+	_wobble_time += delta
+	# Two waves together, so it is not too regular.
+	var wave := sin(_wobble_time * TAU * data.wobble_rate) * (0.8 + 0.2 * sin(_wobble_time * 2.7))
+	_wobble = wave * _wobble_size * deg_to_rad(data.wobble)
+
+
+func _is_on_sand_or_snow() -> bool:
+	if not ground_kind.is_valid():
+		return false
+	var kind: int = ground_kind.call(_visual.to_global(Vector3(0.0, _rear.push, _rear.hub.z)))
+	return kind == SAND or kind == SNOW
+
+
 func _move_parts(delta: float) -> void:
 	var speed := get_speed()
 	# The bars turn less at speed, because the bike leans instead.
@@ -749,7 +772,11 @@ func _move_parts(delta: float) -> void:
 		angle -= clampf(_slide_angle(), -0.4, 0.4)
 	_bars.basis = _bars_rest * Basis(Vector3.UP, -angle)
 	_front.arm.position = _front.arm_rest.origin + Vector3.UP * _front.push
-	_rear.arm.basis = _rear.arm_rest.basis * Basis(Vector3.RIGHT, _rear.push / 0.6)
+	# The wobble turns the swingarm and the tail to the side, around the front of the swingarm.
+	var turn := Basis(Vector3.UP, _wobble)
+	var hinge := _rear.arm_rest.origin
+	_rear.arm.basis = turn * _rear.arm_rest.basis * Basis(Vector3.RIGHT, _rear.push / 0.6)
+	_tail.transform = Transform3D(turn, hinge - turn * hinge) * _tail_rest
 	# Pulling away hard spins the rear wheel faster than the ground goes by.
 	var spin := 8.0 * _rear.slip * clampf(_gain / 4.0, 0.0, 1.0)
 	_front.tyre.rotate_object_local(Vector3.RIGHT, -speed / _front.hub.y * delta)
