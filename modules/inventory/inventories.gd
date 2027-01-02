@@ -15,8 +15,10 @@ signal changed(holder: String)
 signal told(text: String)
 
 const BACKPACK := preload("res://modules/inventory/bags/small_backpack.tres")
-## How far away somebody can still use a bag or an item, in metres.
+## How far away somebody can still take or put down an item, in metres.
 const REACH := 4.0
+## The same for the bags on a bike, from its middle. They close when it gets further away.
+const BIKE_REACH := 2.5
 
 ## Finds the player with a peer id, or null. The level sets it.
 var player_of := Callable()
@@ -75,7 +77,7 @@ func bags_of(holder: String) -> Array[Bag]:
 func can_reach(peer_id: int, holder: String) -> bool:
 	if holder == _holder_of(peer_id):
 		return true
-	return _places.has(holder) and _is_near(peer_id, _places[holder].global_position)
+	return _places.has(holder) and _is_near(peer_id, _places[holder].global_position, BIKE_REACH)
 
 
 ## Gives a holder another bag in place of one it has, with everything that was in it.
@@ -251,9 +253,9 @@ func _lay_down(item: StringName, count: int, place: Vector3) -> void:
 	_next_number += 1
 
 
-func _is_near(peer_id: int, place: Vector3) -> bool:
+func _is_near(peer_id: int, place: Vector3, reach := REACH) -> bool:
 	var player: Node3D = player_of.call(peer_id)
-	return player != null and player.global_position.distance_to(place) < REACH
+	return player != null and player.global_position.distance_to(place) < reach
 
 
 func _holder_of(peer_id: int) -> String:

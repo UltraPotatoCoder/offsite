@@ -42,8 +42,8 @@ height = 0.03
 radial_segments = 10
 rings = 1
 
-[sub_resource type="SphereShape3D" id="reach"]
-radius = 2.0
+[sub_resource type="BoxShape3D" id="reach"]
+size = Vector3(1, 1.4, 2.3)
 
 [node name="BikeBags" type="Node3D"]
 script = ExtResource("1")
@@ -94,14 +94,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.13, 0)
 mesh = SubResource("roll_strap")
 
 [node name="Handle" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("5")
 text = "Open bags"
 action = &"bike_bags"
-prompt_position = Vector3(0, 0.6, 0.9)
+prompt_position = Vector3(0, 0.7, 0.9)
 
 [node name="Shape" type="CollisionShape3D" parent="Handle"]
 shape = SubResource("reach")
