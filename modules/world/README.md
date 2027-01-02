@@ -16,6 +16,7 @@ The map is 16 x 16 km, with its middle at 0, 0 and the sea at height 0. North is
 | `water.gd` | Rivers and the sea. |
 | `trails/` | Dust behind the wheels and the marks they leave. `GROUNDS` in `trails.gd` sets the look for each kind of ground. The newest puff or mark replaces the oldest, so the cost has a limit. |
 | `bridges.tscn` | Every bridge. |
+| `map_picture/map.jpg` | The whole map from above, north up, without margins. Its left and right edges are x -8192 and 8192, its top and bottom z -8192 and 8192. Drawn by `map_picture/build/draw_map.sh`. |
 | `data/` | The finished map. Made by the scripts below, so do not edit it by hand. |
 
 ## Change the map
